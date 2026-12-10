@@ -1,0 +1,37 @@
+:root {
+  font-family: Arial, Helvetica, ui-sans-serif, system-ui, sans-serif;
+}
+
+body .brand {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 7px;
+  padding-block: 2px;
+}
+
+body .brand-logo-lean {
+  display: block;
+  width: min(205px, 100%);
+  height: auto;
+}
+
+.brand-meta {
+  display: grid;
+  gap: 3px;
+}
+
+.brand-meta small {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+body .brand .brand-attribution {
+  display: none;
+}
+
+body .message.assistant::before {
+  content: var(--workspace-name, "Lean Desk");
+}

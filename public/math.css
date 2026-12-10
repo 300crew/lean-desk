@@ -1,0 +1,15 @@
+.message-content .katex {
+  font-size: 1.04em;
+}
+
+.message-content .katex-display {
+  margin: 1rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.45rem 0.15rem;
+}
+
+.message-content .katex-error {
+  color: var(--terracotta);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}

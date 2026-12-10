@@ -1,0 +1,121 @@
+{
+  "name": "lean-desk",
+  "productName": "Lean Desk",
+  "version": "0.1.0",
+  "description": "A privacy-first, right-sized AI workspace by Electrify Solutions.",
+  "author": "Electrify Solutions LLC",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.mjs",
+  "bin": { "lean-desk": "./cli.mjs" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "dev": "node --env-file-if-exists=.env --watch server.mjs",
+    "desktop": "electron .",
+    "cli": "node --env-file-if-exists=.env cli.mjs",
+    "test": "node --test",
+    "verify:repo": "node scripts/verify-repository.mjs",
+    "export:workspace": "node scripts/export-private-workspace.mjs",
+    "build:dir": "npm run verify:repo && node scripts/build-desktop.mjs dir",
+    "build:mac": "npm run verify:repo && node scripts/build-desktop.mjs mac",
+    "build:mac:arm64": "npm run verify:repo && node scripts/build-desktop.mjs mac arm64",
+    "build:mac:x64": "npm run verify:repo && node scripts/build-desktop.mjs mac x64",
+    "build:win": "npm run verify:repo && node scripts/build-desktop.mjs win x64"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "katex": "^0.18.7",
+    "mammoth": "1.12.2",
+    "pdf-parse": "2.4.5"
+  },
+  "devDependencies": {
+    "electron": "44.3.0",
+    "electron-builder": "26.15.3"
+  },
+  "build": {
+    "appId": "com.leandesk.workspace",
+    "productName": "Lean Desk",
+    "artifactName": "Lean-Desk-${version}-${arch}.${ext}",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/pdf-parse/dist/worker/**/*"
+    ],
+    "afterPack": "desktop/after-pack.mjs",
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop/assets"
+    },
+    "files": [
+      "attachments.mjs",
+      "behavior.mjs",
+      "connections.mjs",
+      "desktop/**/*",
+      "firecrawl.mjs",
+      "frontier-providers.mjs",
+      "hostname-masks.mjs",
+      "jina.mjs",
+      "memory.mjs",
+      "privacy-ledger.mjs",
+      "privacy.mjs",
+      "public/**/*",
+      "serper.mjs",
+      "server.mjs",
+      "package.json",
+      "node_modules/**/*",
+      "!**/*.map",
+      "!desktop/assets/source/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": ".env.example",
+        "to": "lean-desk.env.example"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "icon": "desktop/assets/icon.png",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "dmg": {
+      "title": "Lean Desk ${version}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 180
+        },
+        {
+          "x": 390,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "icon": "desktop/assets/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lean Desk"
+    },
+    "portable": {
+      "artifactName": "Lean-Desk-${version}-${arch}-portable.${ext}"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="96" viewBox="0 0 390 96" role="img" aria-labelledby="title description">
+  <title id="title">Lean Desk by Electrify Solutions, reversed</title>
+  <desc id="description">Lean Desk endorsed product lockup for dark surfaces</desc>
+  <g transform="translate(5 1) scale(.93)">
+    <path d="M29 76C20 63 21 48 30 35 39 22 56 16 68 5c4 15 9 26 8 39-2 15-11 28-22 34-8 4-16 4-24 2" fill="none" stroke="#fffdfa" stroke-width="5.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 93c-1-18 4-34 15-47 7-9 16-17 25-23" fill="none" stroke="#fffdfa" stroke-width="5.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="108" y="43" fill="#fffdfa" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="600" letter-spacing=".8">LEAN DESK</text>
+  <text x="109" y="65" fill="#d0b57c" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="700" letter-spacing="2.35">ELECTRIFY SOLUTIONS</text>
+</svg>

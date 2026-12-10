@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Lean Desk — Private Workspace</title>
+    <link rel="icon" href="/lean-desk-mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/brand.css" />
+    <link rel="stylesheet" href="/math.css" />
+    <link rel="stylesheet" href="/setup.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <img
+            class="brand-logo brand-logo-lean"
+            src="/lean-desk-lockup-reversed.svg"
+            alt="Lean Desk"
+          />
+          <div class="brand-meta">
+            <small>Private workspace</small>
+          </div>
+        </div>
+        <button class="new-button" id="new-chat">＋ New task</button>
+        <nav>
+          <button class="active">Conversations</button
+          ><button>Local outputs</button
+          ><button id="settings-button">Super User setup</button>
+          <button id="open-connections">Connections</button>
+          <button id="open-hostnames">Hostname masks</button>
+        </nav>
+        <div class="recent-label">Recent</div>
+        <div id="history" class="history"></div>
+        <div class="device">
+          <span id="device-dot"></span>
+          <div>
+            <strong id="device-status">Checking local models…</strong
+            ><small id="device-detail">Local storage active</small>
+          </div>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <div>
+            <strong id="conversation-title">New task</strong
+            ><small>History stored on this device</small>
+          </div>
+          <div class="header-actions">
+            <button class="header-ledger-button" id="header-privacy-ledger" hidden>
+              Privacy ledger
+            </button
+            >
+            <span class="profile-badge" id="profile-badge">Super User</span
+            ><span class="private-badge">● Private by default</span
+            ><button class="refresh" id="refresh-models">Refresh models</button>
+          </div>
+        </header>
+        <section class="workspace">
+          <div class="welcome" id="welcome">
+            <p class="eyebrow">LEAN DESK · APPROPRIATE FOR THE TASK</p>
+            <h1>What would you like to accomplish?</h1>
+            <p id="welcome-description">
+              Describe the outcome. Lean Desk chooses the lightest capable
+              model and asks before sending a chat to a frontier provider.
+              Set up your models and optional web tools in Connections.
+            </p>
+            <div class="ladder" aria-label="AI escalation path">
+              <span><b>1</b> Shield</span><i>→</i
+              ><span><b>2</b> Spark or Compass</span><i>→</i
+              ><span><b>3</b> Forge or Atlas</span><i>→</i
+              ><span class="frontier-step"><b>4</b> Frontier approval</span>
+            </div>
+          </div>
+          <div class="starters" id="starters">
+            <button>Summarize a document</button
+            ><button>Anonymize sensitive data</button
+            ><button>Edit an image</button>
+          </div>
+          <div class="messages" id="messages" aria-live="polite"></div>
+          <div class="route route-empty" id="route">
+            <span class="route-icon">↝</span>
+            <div>
+              <strong id="route-title">Automatic routing is ready</strong
+              ><small id="route-detail"
+                >Your request will be matched to the leanest capable
+                tool.</small
+              >
+            </div>
+            <span class="route-state" id="route-state">Local first</span>
+          </div>
+          <form class="composer" id="composer">
+            <textarea
+              id="message"
+              aria-label="Task request"
+              placeholder="Describe the outcome you need…"
+            ></textarea>
+            <div class="composer-bar">
+              <select id="model" aria-label="Model">
+                <option value="auto">Auto · choose the leanest capable</option>
+                <option value="frontier">
+                  Frontier · approval required
+                </option></select
+              ><span class="automatic-note" id="automatic-note" hidden
+                >Automatic · your administrator chose the available tools</span
+              >
+              <div>
+                <button
+                  type="button"
+                  class="attach"
+                  aria-label="File attachments are coming next"
+                  title="File attachments are coming next"
+                  disabled
+                >
+                  ＋</button
+                ><button class="send">Run ↑</button>
+              </div>
+            </div>
+          </form>
+          <p class="privacy-note">
+            <span>⌂</span> Conversation history stays here. External AI requires
+            a reviewed, one-time approval.
+          </p>
+        </section>
+      </main>
+    </div>
+    <dialog id="approval-dialog" class="shield-dialog">
+      <form class="dialog-card" id="shield-form">
+        <div class="dialog-heading">
+          <div class="shield-mark" aria-hidden="true">
+            <img src="/document-shield-icon.svg" alt="" />
+          </div>
+          <div>
+            <span class="shield-eyebrow">Document Shield · external boundary</span>
+            <h2>Protect before sending</h2>
+            <p>Detection and identity restoration happen on this device.</p>
+          </div>
+        </div>
+        <div class="dialog-body">
+          <div class="shield-steps" aria-label="Privacy workflow">
+            <span class="active"><b>1</b> Scan</span><i></i>
+            <span class="active"><b>2</b> Review</span><i></i>
+            <span><b>3</b> Approve</span><i></i>
+            <span><b>4</b> Restore</span>
+          </div>
+          <div class="shield-summary">
+            <div><small>Local risk signal</small><strong id="shield-risk">0</strong><span>/ 100</span></div>
+            <label>Protection profile<select id="shield-profile"><option value="strict">Strict · presentation safe</option><option value="personal">Personal</option><option value="business">Business</option><option value="legal">Legal</option></select></label>
+            <div><small>Identity mapping</small><strong>LOCAL</strong><span>never sent</span></div>
+          </div>
+          <div
+            class="shield-attachments"
+            id="shield-attachments"
+            hidden
+          ></div>
+          <div class="shield-ledger" id="shield-ledger" aria-live="polite"></div>
+          <div class="shield-columns">
+            <section><div class="panel-title"><strong>Detected locally</strong><span id="finding-count"></span></div><div id="findings" class="finding-list"></div></section>
+            <section class="outbound-preview" aria-label="Exact frontier request">
+              <div class="panel-title"><strong>Exact text sent to the frontier model</strong><span id="shield-history-count"></span></div>
+              <pre id="sanitized" tabindex="0" aria-label="Exact conversation and request text"></pre>
+              <details class="outbound-instructions">
+                <summary>Model instructions also sent</summary>
+                <pre id="shield-system" tabindex="0" aria-label="Exact model instructions"></pre>
+              </details>
+            </section>
+          </div>
+          <details class="paint-redaction">
+            <summary>Paint or organize placeholders</summary>
+            <p>Select or type anything the scan missed in the earlier messages or current request, choose its category, and protect every exact match.</p>
+            <textarea id="shield-source" readonly aria-label="Private source text including earlier messages"></textarea>
+            <input id="paint-value" maxlength="500" aria-label="Exact text to protect" placeholder="Select text above or type the exact value" />
+            <div>
+              <label>Placeholder type<select id="paint-type" aria-label="Painted placeholder type"></select></label>
+              <button type="button" id="paint-selection">Protect selected text</button>
+            </div>
+            <small id="paint-status" aria-live="polite">The private source and identity map stay on this device.</small>
+          </details>
+          <p class="mapping-note">Turn off any false positive before approval. Placeholders such as <code>[PERSON_0001]</code> travel externally; the matching identity does not. Automated detection can miss sensitive information, so your review remains required.</p>
+          <div class="provider-picker">
+            <label>External provider<select id="frontier-provider"></select></label>
+            <label>Right-sized model<select id="frontier-model"></select></label>
+            <button type="button" id="refresh-frontier">Poll models</button>
+          </div>
+          <div id="provider-status" class="provider-status"></div>
+          <p class="shield-review-status" id="shield-review-status" role="status" hidden></p>
+          <label class="confirm"><input type="checkbox" id="confirm-send" disabled /> I reviewed the full text, including any earlier messages, and approve this paid request to the selected model once.</label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="keep-local">Keep local</button>
+          <button type="button" id="edit-protected-request">Edit request</button>
+          <button type="submit" class="approve" id="approve-send" disabled>Approve protected request</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog
+      id="privacy-ledger-dialog"
+      class="privacy-ledger-dialog"
+      tabindex="-1"
+    >
+      <form method="dialog" class="dialog-card privacy-ledger-card">
+        <div class="dialog-heading">
+          <div class="shield-mark" aria-hidden="true">
+            <img src="/document-shield-icon.svg" alt="" />
+          </div>
+          <div>
+            <span class="shield-eyebrow">Local privacy ledger</span>
+            <h2>Privacy ledger &amp; external receipts</h2>
+            <p>
+              The mapping is decrypted only on this device and is never included
+              in an external AI request.
+            </p>
+          </div>
+        </div>
+        <div
+          class="privacy-ledger-summary"
+          id="privacy-ledger-summary"
+        ></div>
+        <div class="privacy-ledger-list" id="privacy-ledger-list"></div>
+        <section class="privacy-receipts-section">
+          <div class="panel-title">
+            <strong>External privacy receipts</strong>
+            <span id="privacy-receipt-count">0 calls</span>
+          </div>
+          <p>
+            Each immutable receipt fingerprints the exact protected payload
+            without retaining another readable copy of it.
+          </p>
+          <div class="privacy-receipt-list" id="privacy-receipt-list"></div>
+        </section>
+        <p class="mapping-note">
+          The database stores an encrypted ledger. Its encryption key is
+          stored separately in the owner-only local key file.
+        </p>
+        <div class="dialog-actions">
+          <button value="close" class="approve">Close ledger</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="settings-dialog">
+      <form
+        method="dialog"
+        class="dialog-card settings-card"
+        id="settings-form"
+      >
+        <div class="dialog-heading">
+          <div class="settings-symbol">⚙</div>
+          <div>
+            <h2>Super User setup</h2>
+            <p>
+              Choose the experience; ordinary users never need to know model
+              names.
+            </p>
+          </div>
+        </div>
+        <div class="dialog-body settings-grid">
+          <div class="settings-section">
+            <strong>Experience preview</strong
+            ><small
+              >In the production version, sign-in will assign this policy to
+              each user.</small
+            >
+          </div>
+          <label
+            >Preview as<select id="setting-experience" name="experienceMode">
+              <option value="superuser">
+                Super User · full setup and testing
+              </option>
+              <option value="frontier-user">
+                Automatic user · frontier permitted
+              </option>
+              <option value="local-user">
+                Automatic user · private local only
+              </option>
+            </select></label
+          ><label
+            >Color palette<select id="setting-theme" name="theme">
+              <option value="electrify">
+                Heritage · ivory, green, terracotta
+              </option>
+              <option value="slate">
+                Slate Workshop · graphite, steel, amber
+              </option>
+              <option value="blueprint">
+                Coastal Blueprint · navy, cyan, sand
+              </option>
+              <option value="redwood">
+                Redwood Studio · burgundy, blush, cream
+              </option>
+              <option value="alpine">Alpine Field · spruce, sage, mist</option>
+              <option value="executive">
+                Executive Ledger · ink, pearl, gold
+              </option>
+              <option value="midnight">
+                Midnight Copper · charcoal, copper, parchment
+              </option></select
+            ><span
+              class="palette-preview"
+              id="palette-preview"
+              aria-label="Selected palette preview"
+              ><i></i><i></i><i></i><i></i></span
+          ></label>
+          <label
+            >Assistant name<input
+              id="setting-workspace-name"
+              name="workspaceName"
+              maxlength="40"
+              placeholder="Lean Desk"
+              required
+            /><small
+              >Controls the name used for AI responses and the browser title.
+              The selected palette controls the top-left brand.</small
+            ></label
+          >
+          <div class="settings-section">
+            <strong>Model capability registry</strong
+            ><small
+              >Map installed models to friendly roles. The router also favors an
+              already-loaded capable model when the difference is minor.</small
+            >
+          </div>
+          <label
+            >Spark · fast everyday work<select
+              id="setting-fast-model"
+              name="fastModel"
+            ></select></label
+          ><label
+            >Compass · balanced general work<select
+              id="setting-balanced-model"
+              name="balancedModel"
+            ></select></label
+          ><label
+            >Forge · coding specialist<select
+              id="setting-coding-model"
+              name="codingModel"
+            ></select></label
+          ><label
+            >Atlas · deep reasoning<select
+              id="setting-reasoning-model"
+              name="reasoningModel"
+            ></select
+          ></label>
+          <div class="settings-section">
+            <strong>Model behavior</strong
+            ><small
+              >Set the answer style once for the workspace, refine it by role,
+              or override one particular Ollama or LM Studio model. Lean Desk
+              automatically fits each model's size and context; every automatic
+              choice can be overridden.</small
+            >
+          </div>
+          <label
+            >Workspace answer style<select
+              id="setting-behavior-preset"
+              name="behaviorPreset"
+            >
+              <option value="lean">Lean · direct and efficient</option>
+              <option value="standard">Standard · proportional detail</option>
+              <option value="deliberate">Deliberate · careful complex work</option>
+            </select></label
+          ><label
+            >Maximum response tokens<input
+              id="setting-behavior-max-tokens"
+              name="behaviorMaxOutputTokens"
+              type="number"
+              min="0"
+              max="8192"
+              step="128"
+              value="0"
+            /><small>Use 0 to let each preset choose its own limit.</small></label
+          ><label
+            >Workspace instructions<textarea
+              id="setting-behavior-instructions"
+              name="behaviorInstructions"
+              maxlength="4000"
+              rows="3"
+              placeholder="For example: Use plain business language and lead with the recommendation."
+            ></textarea><small
+              >Applied to every local model. Privacy and tool boundaries always
+              take priority.</small
+            ></label
+          >
+          <details class="model-behavior-editor">
+            <summary>Role and per-model behavior</summary>
+            <div class="advanced-settings">
+              <div class="behavior-role-grid">
+                <label
+                  >Spark<select id="setting-fast-behavior">
+                    <option value="inherit">Use workspace style</option>
+                    <option value="lean">Lean</option>
+                    <option value="standard">Standard</option>
+                    <option value="deliberate">Deliberate</option>
+                  </select></label
+                ><label
+                  >Compass<select id="setting-balanced-behavior">
+                    <option value="inherit">Use workspace style</option>
+                    <option value="lean">Lean</option>
+                    <option value="standard">Standard</option>
+                    <option value="deliberate">Deliberate</option>
+                  </select></label
+                ><label
+                  >Forge<select id="setting-coding-behavior">
+                    <option value="inherit">Use workspace style</option>
+                    <option value="lean">Lean</option>
+                    <option value="standard">Standard</option>
+                    <option value="deliberate">Deliberate</option>
+                  </select></label
+                ><label
+                  >Atlas<select id="setting-reasoning-behavior">
+                    <option value="inherit">Use workspace style</option>
+                    <option value="lean">Lean</option>
+                    <option value="standard">Standard</option>
+                    <option value="deliberate">Deliberate</option>
+                  </select></label
+                >
+              </div>
+              <div class="model-override-card">
+                <strong>Specific model override</strong>
+                <label
+                  >Model<select id="setting-behavior-model"></select></label
+                ><div
+                  class="model-runtime-summary"
+                  id="model-runtime-summary"
+                  aria-live="polite"
+                ></div
+                ><div class="model-runtime-grid">
+                  <label
+                    >Operating profile<select
+                      id="setting-model-operating-profile"
+                    >
+                      <option value="auto">Automatic from model size</option>
+                      <option value="micro">Micro · under 1.5B</option>
+                      <option value="compact">Compact · 1.5B–3.5B</option>
+                      <option value="efficient">Efficient · 4B–8B</option>
+                      <option value="standard">Standard · 8B–20B</option>
+                      <option value="deep">Deep · over 20B</option>
+                    </select></label
+                  ><label
+                    >Reasoning<select id="setting-model-reasoning">
+                      <option value="inherit">Use operating profile</option>
+                      <option value="off">Off</option>
+                      <option value="auto">Provider automatic</option>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select></label
+                  ><label
+                    >Working context tokens<input
+                      id="setting-model-context-tokens"
+                      type="number"
+                      min="0"
+                      max="1000000"
+                      step="1024"
+                      value="0"
+                    /><small
+                      >Use 0 for the automatic safe budget. This does not change
+                      the model's installed capacity.</small
+                    ></label
+                  ><label
+                    >Maximum response tokens<input
+                      id="setting-model-behavior-max-tokens"
+                      type="number"
+                      min="0"
+                      max="8192"
+                      step="128"
+                      value="0"
+                    /><small>Use 0 for the operating-profile limit.</small></label
+                  ><label
+                    >Temperature<input
+                      id="setting-model-temperature"
+                      type="number"
+                      min="0"
+                      max="2"
+                      step="0.05"
+                      placeholder="Automatic"
+                    /><small>Lower is steadier; higher is more varied.</small></label
+                  ><label
+                    >Web reading<select id="setting-model-web-detail">
+                      <option value="inherit">Use operating profile</option>
+                      <option value="snippets">Search snippets only</option>
+                      <option value="compact">Compact page extracts</option>
+                      <option value="full">Full Deep Read</option>
+                    </select></label
+                  >
+                </div
+                ><label
+                  >Answer style<select id="setting-model-behavior-preset">
+                    <option value="inherit">Automatic or role default</option>
+                    <option value="lean">Lean</option>
+                    <option value="standard">Standard</option>
+                    <option value="deliberate">Deliberate</option>
+                  </select></label
+                ><details class="runtime-advanced">
+                  <summary>Advanced sampling and timeout</summary>
+                  <div class="model-runtime-grid">
+                    <label
+                      >Top P<input
+                        id="setting-model-top-p"
+                        type="number"
+                        min="0.05"
+                        max="1"
+                        step="0.01"
+                        placeholder="Automatic"
+                    /></label>
+                    <label
+                      >Top K<input
+                        id="setting-model-top-k"
+                        type="number"
+                        min="0"
+                        max="200"
+                        step="1"
+                        placeholder="Automatic"
+                    /></label>
+                    <label
+                      >Repeat penalty<input
+                        id="setting-model-repeat-penalty"
+                        type="number"
+                        min="0.5"
+                        max="2"
+                        step="0.01"
+                        placeholder="Automatic"
+                    /></label>
+                    <label
+                      >Request timeout (seconds)<input
+                        id="setting-model-timeout"
+                        type="number"
+                        min="0"
+                        max="600"
+                        step="15"
+                        value="0"
+                      /><small>Use 0 for the operating profile.</small></label
+                    >
+                  </div>
+                </details
+                ><label
+                  >Model-specific instructions<textarea
+                    id="setting-model-behavior-instructions"
+                    maxlength="2000"
+                    rows="3"
+                    placeholder="For example: This 1B model should answer in short paragraphs and avoid optional background."
+                  ></textarea></label
+                ><button type="button" id="reset-model-behavior">
+                  Reset this model override
+                </button>
+              </div>
+            </div>
+          </details>
+          <div class="behavior-policy-actions">
+            <button type="button" id="export-behavior-policy">
+              Export behavior profile
+            </button>
+            <button type="button" id="import-behavior-policy">
+              Import behavior profile
+            </button>
+            <input
+              id="behavior-policy-file"
+              type="file"
+              accept="application/json,.json"
+              hidden
+            />
+            <small
+              >Portable profiles include model roles and behavior, but never API
+              keys, Cloudflare credentials, endpoints, conversations, or files.</small
+            >
+          </div>
+          <div class="settings-section frontier-registry">
+            <strong>Frontier provider registry</strong>
+            <small>Use Connections to add your keys. Refresh models to discover available choices.</small>
+            <button type="button" id="settings-refresh-frontier">Poll provider models</button>
+            <div id="frontier-registry"></div>
+          </div>
+          <details>
+            <summary>Connection and privacy controls</summary>
+            <div class="advanced-settings">
+              <label
+                >Connection route<select
+                  id="setting-connection"
+                  name="connectionMode"
+                >
+                  <option value="auto">Automatic · LAN then Cloudflare</option>
+                  <option value="direct">Private LAN only</option>
+                  <option value="cloudflare">Cloudflare only</option>
+                </select></label
+              ><label
+                >Private LAN address<input
+                  id="setting-url"
+                  name="lmStudioUrl"
+                  required /></label
+              ><label
+                >Cloudflare address<input
+                  id="setting-cloudflare-url"
+                  name="cloudflareUrl" /></label
+              ><label
+                >Ollama address<input
+                  id="setting-ollama-url"
+                  name="ollamaUrl"
+                  required /></label
+              ><label
+                >Default model<select id="setting-model" name="defaultModel">
+                  <option value="auto">Auto · right-sized</option>
+                </select></label
+              ><label
+                >Routing mode<select id="setting-routing" name="routingMode">
+                  <option value="right-sized">Right-sized automatically</option>
+                  <option value="always-local">Always use local AI</option>
+                  <option value="manual">Always let me choose</option>
+                </select></label
+              ><label
+                >Ambiguous requests<select
+                  id="setting-routing-classifier"
+                  name="routingClassifier"
+                >
+                  <option value="ambiguous">
+                    Ask a small local classifier only when uncertain
+                  </option>
+                  <option value="off">Use rule scoring only</option>
+                </select></label
+              ><label
+                >Conversation model continuity<select
+                  id="setting-conversation-continuity"
+                  name="conversationContinuity"
+                >
+                  <option value="sticky-local">
+                    Keep the strongest local tier in each chat
+                  </option>
+                  <option value="per-request">
+                    Choose the lightest model for every message
+                  </option>
+                </select></label
+              ><label
+                >Reset retained tier after<select
+                  id="setting-continuity-minutes"
+                  name="continuityMinutes"
+                >
+                  <option value="30">30 minutes idle</option>
+                  <option value="120">2 hours idle</option>
+                  <option value="480">8 hours idle</option>
+                  <option value="1440">24 hours idle</option>
+                  <option value="0">Only when the chat is reset</option>
+                </select></label
+              ><label
+                >External fallback<select
+                  id="setting-frontier"
+                  name="frontierPolicy"
+                >
+                  <option value="ask">Ask every time</option>
+                  <option value="never">Never use external AI</option>
+                </select></label
+              ><label
+                >Conversation retention<select
+                  id="setting-retention"
+                  name="retentionDays"
+                >
+                  <option value="0">Keep until I delete it</option>
+                  <option value="30">30 days</option>
+                  <option value="90">90 days</option>
+                  <option value="365">1 year</option>
+                </select></label
+              ><label class="toggle"
+                ><input type="checkbox" id="setting-pii" name="piiScan" /> Scan
+                for PII before external use</label
+              >
+            </div>
+          </details>
+          <div class="settings-section application-update">
+            <strong>Application updates</strong>
+            <small id="application-version">Development build</small>
+            <a
+              href="https://github.com/300crew/lean-desk/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              >Get the latest Lean Desk installer</a
+            >
+            <small
+              >Installing a newer version keeps the private workspace and saved
+              behavior in the computer's application-data folder. Automatic
+              installation will be enabled after the app is signed and notarized.</small
+            >
+          </div>
+          <details class="routing-audit">
+            <summary>Private routing history</summary>
+            <div class="routing-audit-heading">
+              <small
+                >Saved only in this workspace so Super Users can improve model
+                assignments and routing rules.</small
+              >
+              <div>
+                <button type="button" id="reset-conversation-route">
+                  Reset this chat
+                </button>
+                <button type="button" id="refresh-routing-log">Refresh</button>
+              </div>
+            </div>
+            <div id="routing-log" class="routing-log">
+              <p>No routing decisions recorded yet.</p>
+            </div>
+          </details>
+          <div class="secret-note" id="secret-note"></div>
+          <div class="save-status" id="save-status" aria-live="polite"></div>
+        </div>
+        <div class="dialog-actions">
+          <button value="cancel">Cancel</button
+          ><button type="submit" value="default" class="approve">
+            Save Super User setup
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="setup-dialog" id="connection-dialog" aria-labelledby="connection-title">
+      <form id="connection-form">
+        <header><h2 id="connection-title">Connections</h2><button type="button" data-close>Close</button></header>
+        <p>Connect your own models and web services. Keys are saved on this device and never displayed again. Local and network models receive the context needed to answer.</p>
+        <fieldset><legend>Model endpoints</legend>
+          <label>LM Studio URL<input name="lmStudioUrl" type="url" required></label>
+          <label>Ollama URL<input name="ollamaUrl" type="url" required></label>
+          <label>Optional Cloudflare tunnel URL<input name="cloudflareUrl" type="url" placeholder="https://models.example.com/v1"></label>
+          <label>LM Studio route<select name="connectionMode"><option value="auto">Try direct, then configured tunnel</option><option value="direct">Direct only</option><option value="cloudflare">Tunnel only</option></select></label>
+        </fieldset>
+        <div id="connection-keys"></div>
+        <p id="connection-status" role="status" class="setup-status"></p>
+        <div class="setup-actions"><button type="button" id="test-connections">Test saved model connections</button><button type="submit">Save connections</button></div>
+      </form>
+    </dialog>
+    <dialog class="setup-dialog" id="hostname-dialog" aria-labelledby="hostname-title">
+      <form id="hostname-form">
+        <header><h2 id="hostname-title">Hostname masks</h2><button type="button" data-close>Close</button></header>
+        <p>Replace internal hosts with placeholders in frontier previews and protect registered hosts from web tools. Enter a hostname such as <code>vpn.example.test</code>, without a scheme, port, or path.</p>
+        <div id="hostname-rules"></div>
+        <button type="button" id="add-hostname">＋ Add hostname</button>
+        <p id="hostname-status" role="status" class="setup-status"></p>
+        <div class="setup-actions"><button type="submit">Save masks</button></div>
+      </form>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+    <script type="module" src="/setup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,141 @@
+name: Build desktop installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing tag to rebuild for a draft release (optional)
+        type: string
+      windows_only:
+        description: Rebuild only the Windows installer
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  LEAN_RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  LEAN_BUILD_REF: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.LEAN_BUILD_REF }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run verify:repo
+      - name: Confirm version matches the release tag
+        if: env.LEAN_RELEASE_TAG != ''
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test "$LEAN_RELEASE_TAG" = "v$version"
+
+  prepare-release:
+    if: github.ref_type == 'tag' || inputs.release_tag != ''
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Prepare draft release
+        run: |
+          if draft=$(gh release view "$LEAN_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
+            test "$draft" = true
+          else
+            gh release create "$LEAN_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "Lean Desk ${LEAN_RELEASE_TAG#v}" --generate-notes
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  macos:
+    needs: [test, prepare-release]
+    if: ${{ !cancelled() && !inputs.windows_only && needs.test.result == 'success' && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') }}
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.LEAN_BUILD_REF }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder --mac dmg zip --arm64 --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        if: env.LEAN_RELEASE_TAG == ''
+        with:
+          name: lean-desk-macos
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+      - name: Upload Mac installers to GitHub Releases
+        if: env.LEAN_RELEASE_TAG != ''
+        run: gh release upload "$LEAN_RELEASE_TAG" release/*.dmg release/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  windows:
+    needs: [test, prepare-release]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.LEAN_BUILD_REF }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        if: env.LEAN_RELEASE_TAG == ''
+        with:
+          name: lean-desk-windows
+          path: |
+            release/*.exe
+          if-no-files-found: error
+      - name: Upload Windows installer to GitHub Releases
+        if: env.LEAN_RELEASE_TAG != ''
+        run: |
+          $installer = "release/Lean-Desk-$($env:LEAN_RELEASE_TAG.Substring(1))-x64.exe"
+          gh release upload $env:LEAN_RELEASE_TAG $installer --repo $env:GITHUB_REPOSITORY --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    if: github.ref_type == 'tag' || (inputs.release_tag != '' && !inputs.windows_only)
+    needs:
+      - macos
+      - windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the completed draft
+        run: gh release edit "$LEAN_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

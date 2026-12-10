@@ -1,0 +1,4 @@
+# Optional, standalone lab only. Not used to build or run Lean Desk.
+presidio-analyzer==2.2.364
+spacy==3.8.15
+tldextract==5.3.1

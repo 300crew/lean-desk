@@ -4,7 +4,7 @@ Lean Desk is a local-first chat workspace. It tries to use the smallest tool or 
 
 This is a standalone project. A fresh checkout starts with no chats, provider credentials, remote model endpoint, or account-specific settings. Bring your own model connection or connect to a company-managed inference server. No particular computer model is required.
 
-**What is Document Shield?** It's Electrify Solutions' name for a set of privacy techniques: find sensitive text, replace it with stable placeholders, review exactly what would leave the device, and restore the original values locally when appropriate. Lean Desk applies that workflow to chat. The separate Document Shield document app also uses Presidio and spaCy for detection; Lean Desk ships a JavaScript scanner instead. See [how Document Shield works, and what Lean Desk borrows](docs/DOCUMENT_SHIELD.md).
+**What is Document Shield?** It's Electrify Solutions' name for a set of privacy techniques: find sensitive text, replace it with stable placeholders, review exactly what would leave the device, and restore the original values locally when appropriate. Lean Desk applies that workflow to chat. The separate Document Shield document app also uses Presidio and spaCy for detection; Lean Desk ships a JavaScript scanner instead. See [how Document Shield works](docs/DOCUMENT_SHIELD.md), or try the [standalone Presidio + spaCy lab](docs/PRESIDIO_SPACY_LAB.md).
 
 Building with an AI coding assistant? Start with [AGENTS.md](AGENTS.md) for local setup, testing, and Mac and Windows packaging.
 

@@ -4,6 +4,8 @@
 
 The most important distinction: **the document app uses Microsoft Presidio and spaCy; Lean Desk does not.** Lean Desk reimplements the matching and review workflow in JavaScript. Reusing a workflow does not imply identical detection coverage.
 
+Want to try the Python tools yourself? Start with the [standalone Presidio + spaCy lab](PRESIDIO_SPACY_LAB.md). It is not part of Lean Desk's runtime or installer.
+
 ## Why Presidio and spaCy work well together
 
 | Tool | Job | Example |

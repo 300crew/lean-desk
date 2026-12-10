@@ -3,6 +3,8 @@
 !.env.example
 lean-desk.env
 .privacy-ledger-key
+.venv-pii/
+__pycache__/
 .DS_Store
 *.log
 *.sqlite

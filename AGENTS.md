@@ -41,3 +41,5 @@ Confirm the intended artifact really exists before sharing its path. A source co
 - Document Shield is the name of the privacy techniques; Lean Desk implements its chat workflow in JavaScript. Do not add a requirement to install the separate Document Shield app, Python, Presidio, or spaCy.
 
 Read [README.md](README.md) for usage, [Privacy and outbound data](docs/PRIVACY.md) for boundaries, and [Document Shield techniques](docs/DOCUMENT_SHIELD.md) for the detector comparison.
+
+If asked to learn or evaluate Presidio and spaCy, use the [standalone PII lab](docs/PRESIDIO_SPACY_LAB.md) in its own Python environment. Do not wire it into the application as part of that exercise.

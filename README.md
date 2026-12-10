@@ -2,6 +2,8 @@
 
 Lean Desk is a local-first chat workspace. It tries to use the smallest tool or model that fits the job, keeps the workspace on your device, and gives you an exact model-visible preview before a frontier chat is sent. Desktop and command-line clients use the same routing and privacy code.
 
+> **Working example, not a production privacy product.** Lean Desk demonstrates right-sized AI routing, local-first chat, and reviewable masking before a cloud model call. Automated detection can miss sensitive text or mask the wrong thing. Test with fictional data and review the exact outbound preview. Do not rely on this project alone to anonymize confidential or regulated material.
+
 This is a standalone project. A fresh checkout starts with no chats, provider credentials, remote model endpoint, or account-specific settings. Bring your own model connection or connect to a company-managed inference server. No particular computer model is required.
 
 **What is Document Shield?** It's Electrify Solutions' name for a set of privacy techniques: find sensitive text, replace it with stable placeholders, review exactly what would leave the device, and restore the original values locally when appropriate. Lean Desk applies that workflow to chat with its own JavaScript rules plus a local Presidio and spaCy detector. It does not require the separate Document Shield app. See [how Document Shield works](docs/DOCUMENT_SHIELD.md), or try the [standalone Presidio + spaCy lab](docs/PRESIDIO_SPACY_LAB.md).
@@ -10,7 +12,7 @@ Building with an AI coding assistant? Start with [AGENTS.md](AGENTS.md) for loca
 
 ## Start here
 
-After accepting your invitation, get the Apple Silicon or Intel Mac DMG or the Windows x64 installer from [GitHub Actions](https://github.com/300crew/lean-desk/actions/workflows/build-desktop.yml) (open the latest successful run and look under **Artifacts**) or a tagged [GitHub release](https://github.com/300crew/lean-desk/releases). Starting with v0.2.0, the installers include Python, Presidio, spaCy, and the English model. They do not need a system Python installation or a model download. See [test-build signing notes](docs/DESKTOP_DISTRIBUTION.md) before installing on a managed computer.
+Get the Apple Silicon or Intel Mac DMG or the Windows x64 installer from [Lean Desk downloads](https://github.com/300crew/lean-desk-downloads/releases) or this repo's [GitHub releases](https://github.com/300crew/lean-desk/releases). Starting with v0.2.0, the installers include Python, Presidio, spaCy, and the English model. They do not need a system Python installation or a model download. See [test-build signing notes](docs/DESKTOP_DISTRIBUTION.md) before installing on a managed computer.
 
 If you prefer source or need the CLI, install Node.js 24 LTS, clone this repository, and run `npm ci`. Run `npm run desktop`, or run `npm start` and open [the local browser interface](http://127.0.0.1:4196/). Source users also need Python 3.11 and `npm run privacy:setup` to enable frontier chat, web search, and local masking. The setup installs the scanner in the ignored `.venv-pii` directory. Ordinary local chats work without it.
 

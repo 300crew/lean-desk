@@ -4,8 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing tag to rebuild for a draft release (optional)
+        description: Existing tag to rebuild, or the version label for a draft-only build
         type: string
+      draft_only:
+        description: Stage installers in an unpublished draft instead of Actions artifacts
+        type: boolean
+        default: false
       windows_only:
         description: Rebuild only the Windows installer
         type: boolean
@@ -19,7 +23,7 @@ permissions:
 
 env:
   LEAN_RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
-  LEAN_BUILD_REF: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+  LEAN_BUILD_REF: ${{ inputs.release_tag && !inputs.draft_only && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
 
 jobs:
   test:
@@ -42,7 +46,7 @@ jobs:
           LEAN_DESK_TEST_PRESIDIO: '1'
       - run: npm run verify:repo
       - name: Confirm version matches the release tag
-        if: env.LEAN_RELEASE_TAG != ''
+        if: env.LEAN_RELEASE_TAG != '' || inputs.draft_only
         run: |
           version=$(node -p 'require("./package.json").version')
           test "$LEAN_RELEASE_TAG" = "v$version"
@@ -55,12 +59,27 @@ jobs:
       contents: write
     steps:
       - name: Prepare draft release
+        if: ${{ !inputs.draft_only }}
         run: |
           if draft=$(gh release view "$LEAN_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
             test "$draft" = true
           else
             gh release create "$LEAN_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
               --title "Lean Desk ${LEAN_RELEASE_TAG#v}" --generate-notes
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Prepare unpublished staging draft for this commit
+        if: inputs.draft_only
+        run: |
+          test "$GITHUB_REF_TYPE" = branch
+          if draft=$(gh release view "$LEAN_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish] | @tsv'); then
+            test "$draft" = "$(printf 'true\t%s' "$GITHUB_SHA")"
+          else
+            gh release create "$LEAN_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+              --title "Lean Desk ${LEAN_RELEASE_TAG#v}" \
+              --notes "Private test installers. Includes the offline Presidio + spaCy scanner and English model. Mac builds are ad-hoc signed but not notarized; Windows builds are unsigned."
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -149,7 +168,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release:
-    if: github.ref_type == 'tag' || (inputs.release_tag != '' && !inputs.windows_only)
+    if: ${{ !inputs.draft_only && (github.ref_type == 'tag' || (inputs.release_tag != '' && !inputs.windows_only)) }}
     needs:
       - macos
       - windows

@@ -1,6 +1,6 @@
 # Try Presidio and spaCy on your own machine
 
-This optional Python lab shows two of the tools used for **Document Shield**, the name we give to the techniques for finding sensitive information, masking it, and reviewing the result. **Lean Desk does not use these packages.** To run Lean Desk itself, use [the normal setup](../README.md#start-here). Use this lab if you want to build or evaluate a Python detector of your own.
+This optional Python lab shows two of the tools used for **Document Shield**, the name we give to the techniques for finding sensitive information, masking it, and reviewing the result. Lean Desk also uses those packages in a separate local worker; this lab does not modify or run that worker. To set up Lean Desk itself, use [the normal setup](../README.md#start-here). Use this lab if you want to build or evaluate a Python detector of your own.
 
 [Presidio Analyzer](https://presidio.dataprivacystack.org/analyzer/) runs recognizers and returns entity types, character ranges, and scores. [spaCy's English model](https://spacy.io/models/en#en_core_web_sm) contributes language-based matches, such as a person's name in a sentence. A [custom Presidio recognizer](https://presidio.dataprivacystack.org/analyzer/adding_recognizers/) covers a business-specific value that neither knows about by default.
 
@@ -48,4 +48,4 @@ One useful gotcha from testing: the small model labeled the fictional name `Morg
 
 If you want an AI coding assistant to walk you through it, paste:
 
-> Run the optional Presidio + spaCy lab in a separate Python 3.11 environment. Keep Lean Desk's JavaScript runtime unchanged. Use only fictional input. Show how the name and email are detected, add one custom project-code pattern, and verify which values are masked or missed before suggesting any app integration.
+> Run the optional Presidio + spaCy lab in a separate Python 3.11 environment. Keep Lean Desk's runtime unchanged. Use only fictional input. Show how the name and email are detected, add one custom project-code pattern, and verify which values are masked or missed before suggesting changes.

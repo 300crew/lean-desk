@@ -1966,6 +1966,9 @@ function removeEditedConversationTail(messageId) {
 }
 
 function renderPrivacyReview(review) {
+  $("#shield-detector").textContent = review.detector
+    ? `Scanned locally with ${review.detector}. Review the findings before sending.`
+    : "Detection and identity restoration happen on this device.";
   $("#shield-risk").textContent = review.riskScore || 0;
   $("#shield-template").replaceChildren(...review.templates.map(({ id, name }) => new Option(name, id)));
   $("#shield-template").value = review.template.id;
@@ -2770,6 +2773,22 @@ $('#settings-dialog button[value="cancel"]').addEventListener(
 );
 $("#new-chat").addEventListener("click", newConversation);
 $("#settings-button").addEventListener("click", openSettings);
+$("#check-privacy-detector").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const status = $("#privacy-detector-status");
+  button.disabled = true;
+  status.textContent = "Checking the local scanner with fictional text…";
+  try {
+    const result = await api("/api/privacy/detector");
+    status.textContent = result.ready
+      ? `${result.engine} is ready · ${result.model}`
+      : result.detail;
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 $("#refresh-routing-log").addEventListener("click", loadRoutingLog);
 $("#reset-conversation-route").addEventListener("click", async () => {
   if (!state.conversationId) return;

@@ -1,7 +1,7 @@
 {
   "name": "lean-desk",
   "productName": "Lean Desk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A privacy-first, right-sized AI workspace by Electrify Solutions.",
   "author": "Electrify Solutions LLC",
   "license": "UNLICENSED",
@@ -14,6 +14,7 @@
     "dev": "node --env-file-if-exists=.env --watch server.mjs",
     "desktop": "electron .",
     "cli": "node --env-file-if-exists=.env cli.mjs",
+    "privacy:setup": "node scripts/setup-privacy.mjs",
     "test": "node --test",
     "verify:repo": "node scripts/verify-repository.mjs",
     "export:workspace": "node scripts/export-private-workspace.mjs",
@@ -21,7 +22,8 @@
     "build:mac": "npm run verify:repo && node scripts/build-desktop.mjs mac",
     "build:mac:arm64": "npm run verify:repo && node scripts/build-desktop.mjs mac arm64",
     "build:mac:x64": "npm run verify:repo && node scripts/build-desktop.mjs mac x64",
-    "build:win": "npm run verify:repo && node scripts/build-desktop.mjs win x64"
+    "build:win": "npm run verify:repo && node scripts/build-desktop.mjs win x64",
+    "build:win:installer": "npm run verify:repo && node scripts/build-desktop.mjs win-installer x64"
   },
   "engines": {
     "node": ">=22"
@@ -41,7 +43,8 @@
     "artifactName": "Lean-Desk-${version}-${arch}.${ext}",
     "asar": true,
     "asarUnpack": [
-      "node_modules/pdf-parse/dist/worker/**/*"
+      "node_modules/pdf-parse/dist/worker/**/*",
+      "privacy-python/worker.py"
     ],
     "afterPack": "desktop/after-pack.mjs",
     "directories": {
@@ -60,7 +63,9 @@
       "jina.mjs",
       "memory.mjs",
       "privacy-ledger.mjs",
+      "privacy-detector.mjs",
       "privacy.mjs",
+      "privacy-python/worker.py",
       "public/**/*",
       "serper.mjs",
       "server.mjs",
@@ -73,6 +78,10 @@
       {
         "from": ".env.example",
         "to": "lean-desk.env.example"
+      },
+      {
+        "from": ".privacy-runtime",
+        "to": "privacy-runtime"
       }
     ],
     "mac": {

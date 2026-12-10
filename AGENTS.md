@@ -22,7 +22,7 @@ npm test
 npm run verify:repo
 ```
 
-Run builds from the source root with the locked dev dependencies installed. The build scripts run the repository safety check and do not publish installers.
+Run builds from the source root with the locked dev dependencies and uv 0.10.9 installed. Use native Node for the target architecture. Builds provision a standalone Python runtime, install hash-locked scanner dependencies and the English model, and test them from the packaged application. The local build scripts run the repository safety check and do not publish installers.
 
 | What to build | Command | Output |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Confirm the intended artifact really exists before sharing its path. A source co
 - Keep `.env`, `lean-desk.env`, workspace databases, files, identity maps, encryption keys, and transfer bundles out of commits, logs, screenshots, and installer artifacts. Never seed someone else's install with private data or endpoints.
 - Use a fresh temporary workspace and fictional data for integration tests. Use mocked providers unless the user explicitly requests a real call. Do not bypass the one-time approval for a frontier send.
 - Preserve the match between preview text and outbound text, the rescan of earlier turns, and local-only restoration. A passing receipt does not guarantee that all sensitive values were detected.
-- Document Shield is the name of the privacy techniques; Lean Desk implements its chat workflow in JavaScript. Do not add a requirement to install the separate Document Shield app, Python, Presidio, or spaCy.
+- Document Shield is the name of the privacy techniques. Lean Desk uses a local Presidio + spaCy worker alongside its JavaScript scanner. The separate Document Shield application is not required. Use `npm run privacy:setup` before testing real masking; keep the feature's fail-closed behavior if the local worker is unavailable.
 
 Read [README.md](README.md) for usage, [Privacy and outbound data](docs/PRIVACY.md) for boundaries, and [Document Shield techniques](docs/DOCUMENT_SHIELD.md) for the detector comparison.
 

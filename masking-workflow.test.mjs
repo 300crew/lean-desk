@@ -41,7 +41,7 @@ test("a long fictional contract retains stable masks and reviews only new or exp
     assert.fail(`Unexpected external request: ${url.origin}${url.pathname}`);
   });
   const { createWorkspaceServer, sha256 } = await import("./server.mjs");
-  const app = createWorkspaceServer();
+  const app = createWorkspaceServer({ detectPrivacy: async () => [] });
   const listening = once(app, "listening");
   app.listen(0, "127.0.0.1");
   await listening;

@@ -17,6 +17,11 @@ import {
   validatePlaceholderContract,
 } from "./privacy.mjs";
 import {
+  checkPrivacyDetector,
+  detectWithPresidio,
+  PrivacyDetectorError,
+} from "./privacy-detector.mjs";
+import {
   decryptPrivacyLedger,
   derivePrivacyLedgerKey,
   encryptPrivacyLedger,
@@ -600,7 +605,7 @@ function savePrivacyReceipt({
   });
 }
 
-function createPrivacyReview({ text, templateId, context = {} }) {
+async function createPrivacyReview({ text, templateId, context = {} }, detectPrivacy) {
   cleanPrivacyReviews();
   const id = randomUUID();
   const history = frontierHistory(context.conversationId);
@@ -627,6 +632,7 @@ function createPrivacyReview({ text, templateId, context = {} }) {
     plan,
     manualFindings: [],
   };
+  review.enhancedSpans = await detectPrivacy(review.sourceText);
   refreshPrivacyReview(review);
   privacyReviews.set(id, review);
   return review;
@@ -646,6 +652,7 @@ function refreshPrivacyReview(review, overrides = []) {
   const plan = review.plan;
   const scan = scanSensitive(review.sourceText, {
     profile: review.profile,
+    enhancedSpans: review.enhancedSpans,
     ledger: review.ledger,
     manualFindings: review.manualFindings,
     reuseDetectedNames: true,
@@ -714,6 +721,7 @@ function publicPrivacyReview(review) {
     id: review.id,
     profile: review.profile,
     riskScore: review.scan.riskScore,
+    detector: "Presidio + spaCy and local rules",
     findings: review.scan.findings,
     occurrences,
     template: { id: review.plan.template.id, name: review.plan.template.name },
@@ -2288,7 +2296,17 @@ function connectionStatus() {
   };
 }
 
-export async function handleApi(req, res, url) {
+export async function handleApi(req, res, url, { detectPrivacy = detectWithPresidio } = {}) {
+  try {
+    return await routeApi(req, res, url, detectPrivacy);
+  } catch (error) {
+    if (error instanceof PrivacyDetectorError)
+      return send(res, error.status, { detail: error.message, code: "privacy-detector" });
+    throw error;
+  }
+}
+
+async function routeApi(req, res, url, detectPrivacy) {
   if (url.pathname === "/api/connections") {
     if (req.method === "GET") return send(res, 200, connectionStatus());
     if (req.method === "PATCH") {
@@ -2416,17 +2434,21 @@ export async function handleApi(req, res, url) {
     return send(res, 200, {
       logs: routingLogRows(url.searchParams.get("limit")),
     });
+  if (req.method === "GET" && url.pathname === "/api/privacy/detector")
+    return send(res, 200, await checkPrivacyDetector(detectPrivacy));
   if (req.method === "POST" && url.pathname === "/api/privacy/scan") {
     const payload = await bodyJson(req);
     const template = payload.templateId && maskingTemplate(payload.templateId);
     if (payload.templateId && !template) return send(res, 404, { detail: "Masking template not found." });
+    const text = String(payload.text || "");
     return send(
       res,
       200,
-      scanSensitive(String(payload.text || ""), {
+      scanSensitive(text, {
         profile: template?.profile || String(payload.profile || "strict"),
         rules: template?.rules,
         hostnameMasks: getConfig().hostnameMasks,
+        enhancedSpans: await detectPrivacy(text),
       }),
     );
   }
@@ -3188,15 +3210,21 @@ export async function handleApi(req, res, url) {
       // Web tools are a distinct egress surface. Search receives no literal prompt URLs.
       const webPlan = privacyPlan(payload.conversationId);
       const webLedger = conversationPrivacyLedger(payload.conversationId);
+      const webText = message.replace(/https?:\/\/[^\s<>()]+/gi, " ");
+      const webScan = scanSensitive(webText, {
+        hostnameMasks: webPlan.hostnameMasks,
+        rules: webPlan.rules,
+        ledger: webLedger,
+        enhancedSpans: await detectPrivacy(webText),
+      });
       const withheld = value => hasOutboundHostname(value, webPlan.hostnameMasks) ||
         requiredRuleSurvives(value, { rules: webPlan.rules.map(rule => ({ ...rule, required: true })) }) ||
-        protectedValuesRemaining(value, webLedger).length > 0;
+        protectedValuesRemaining(value, [...webLedger, ...webScan.replacements]).length > 0;
       const publicReaderSource = source => {
         try { return eligibleReaderUrl(source.url, webPlan.hostnameMasks) && !withheld(decodeURIComponent(source.url)); }
         catch { return false; }
       };
-      const webText = message.replace(/https?:\/\/[^\s<>()]+/gi, " ");
-      webQuery = webSearchQuery(scanSensitive(webText, { hostnameMasks: webPlan.hostnameMasks, rules: webPlan.rules, ledger: webLedger }).sanitized);
+      webQuery = webSearchQuery(webScan.sanitized);
       if (withheld(webQuery))
         return send(res, 422, { detail: "A protected value remains in the search query. Remove it or turn off web search." });
       const explicitSources = explicitWebSources(message).filter(publicReaderSource);
@@ -3305,7 +3333,7 @@ export async function handleApi(req, res, url) {
         return send(res, 422, {
           detail: `${unreadableAttachment.name} did not produce readable local text. Use a text-based PDF or DOCX; scanned documents require local OCR before external analysis. The original file was not sent.`,
         });
-      const review = createPrivacyReview({
+      const review = await createPrivacyReview({
         text: attachmentPrompt(message, frontierAttachments, {
           includeFilenames: false,
         }),
@@ -3316,7 +3344,7 @@ export async function handleApi(req, res, url) {
           attachmentIds: frontierAttachments.map(({ id }) => id),
           attachments: frontierAttachments,
         },
-      });
+      }, detectPrivacy);
       return send(res, 202, {
         approvalRequired: true,
         decision: { ...decision, transport: "external" },
@@ -3328,22 +3356,9 @@ export async function handleApi(req, res, url) {
           "Review the conversation history, current request, and model instructions before sending. Attachment text is extracted locally, and the identity mapping stays on this device.",
       });
     }
-    let conversationId = payload.conversationId;
-    if (
-      !conversationId ||
-      !db.prepare("SELECT id FROM conversations WHERE id=?").get(conversationId)
-    ) {
-      conversationId = randomUUID();
-      const now = new Date().toISOString();
-      db.prepare("INSERT INTO conversations VALUES(?,?,?,?)").run(
-        conversationId,
-        message.replace(/\s+/g, " ").slice(0, 54) || "New conversation",
-        now,
-        now,
-      );
-    }
-    if (Array.isArray(payload.resourceBindings))
-      saveConversationBindings(conversationId, payload.resourceBindings);
+    const existingConversation = payload.conversationId &&
+      db.prepare("SELECT id FROM conversations WHERE id=?").get(payload.conversationId);
+    const conversationId = existingConversation?.id || randomUUID();
     let editTarget = null;
     if (payload.editMessageId) {
       editTarget = db
@@ -3368,6 +3383,22 @@ export async function handleApi(req, res, url) {
           "SELECT * FROM attachments WHERE message_id=? ORDER BY created_at",
         )
         .all(editTarget.id);
+    const localMaskingText = decision.route === "local-nlp"
+      ? attachments.length ? attachments.map(attachment => attachment.extracted_text).join("\n\n") : message
+      : null;
+    const localMaskingSpans = localMaskingText !== null && config.piiScan
+      ? await detectPrivacy(localMaskingText) : [];
+    if (!existingConversation) {
+      const now = new Date().toISOString();
+      db.prepare("INSERT INTO conversations VALUES(?,?,?,?)").run(
+        conversationId,
+        message.replace(/\s+/g, " ").slice(0, 54) || "New conversation",
+        now,
+        now,
+      );
+    }
+    if (Array.isArray(payload.resourceBindings))
+      saveConversationBindings(conversationId, payload.resourceBindings);
     if (wantsStream)
       writeChatEvent(res, "start", {
         conversationId,
@@ -3381,14 +3412,10 @@ export async function handleApi(req, res, url) {
     let escalated = false;
     let localCitations = [];
     if (decision.route === "local-nlp") {
-      const material = attachments.length
-        ? attachments
-            .map((attachment) => attachment.extracted_text)
-            .join("\n\n")
-        : message;
       const localPrivacy = config.piiScan
-        ? scanSensitive(material)
-        : { findings: [], sanitized: material };
+        ? scanSensitive(localMaskingText, { enhancedSpans: localMaskingSpans,
+          hostnameMasks: config.hostnameMasks })
+        : { findings: [], sanitized: localMaskingText };
       answer = localPrivacy.findings.length
         ? `I found ${localPrivacy.findings.map((item) => `${item.count} ${item.type.toLowerCase()}`).join(", ")}. Here is a locally sanitized version:\n\n${localPrivacy.sanitized}`
         : "The local scan did not recognize common PII patterns. That does not guarantee the text contains no sensitive information; review it before sharing externally.";
@@ -3709,7 +3736,7 @@ async function serveStatic(req, res, url) {
   });
   res.end(await readFile(path));
 }
-export function createWorkspaceServer() {
+export function createWorkspaceServer(options) {
   return createServer(async (req, res) => {
     try {
       const host = req.headers.host;
@@ -3724,7 +3751,7 @@ export function createWorkspaceServer() {
           !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] || ""))
         return send(res, 415, { detail: "Expected an application/json request." });
       if (url.pathname.startsWith("/api/"))
-        return await handleApi(req, res, url);
+        return await handleApi(req, res, url, options);
       return await serveStatic(req, res, url);
     } catch (error) {
       console.error(error);

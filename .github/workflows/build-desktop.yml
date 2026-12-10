@@ -32,8 +32,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - run: npm ci
+      - run: npm run privacy:setup
       - run: npm test
+        env:
+          LEAN_DESK_TEST_PRESIDIO: '1'
       - run: npm run verify:repo
       - name: Confirm version matches the release tag
         if: env.LEAN_RELEASE_TAG != ''
@@ -62,7 +68,15 @@ jobs:
   macos:
     needs: [test, prepare-release]
     if: ${{ !cancelled() && !inputs.windows_only && needs.test.result == 'success' && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') }}
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: write
     env:
@@ -76,12 +90,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.10.9'
+          enable-cache: false
       - run: npm ci
-      - run: npx electron-builder --mac dmg zip --arm64 --x64 --publish never
+      - run: npm run build:mac:${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         if: env.LEAN_RELEASE_TAG == ''
         with:
-          name: lean-desk-macos
+          name: lean-desk-macos-${{ matrix.arch }}
           path: |
             release/*.dmg
             release/*.zip
@@ -95,7 +113,7 @@ jobs:
   windows:
     needs: [test, prepare-release]
     if: ${{ !cancelled() && needs.test.result == 'success' && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') }}
-    runs-on: windows-latest
+    runs-on: windows-2025
     permissions:
       contents: write
     env:
@@ -109,8 +127,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.10.9'
+          enable-cache: false
       - run: npm ci
-      - run: npx electron-builder --win nsis --x64 --publish never
+      - run: npm run build:win:installer
       - uses: actions/upload-artifact@v4
         if: env.LEAN_RELEASE_TAG == ''
         with:

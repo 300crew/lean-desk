@@ -4,6 +4,8 @@
 lean-desk.env
 .privacy-ledger-key
 .venv-pii/
+.privacy-runtime/
+.privacy-runtime-build-*/
 __pycache__/
 .DS_Store
 *.log

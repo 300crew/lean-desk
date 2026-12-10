@@ -37,12 +37,13 @@ test("the app shares encrypted connection setup and hostname protection with the
     req.headers = {};
     let code, body;
     const res = { setHeader() {}, writeHead(status) { code = status; }, end(data) { body = JSON.parse(data); } };
-    await handleApi(req, res, new URL(path, "http://localhost"));
+    await handleApi(req, res, new URL(path, "http://localhost"), { detectPrivacy: async () => [] });
     assert.equal(code, expected, body?.detail);
     return body;
   }
   const cli = (...args) => execFileSync(process.execPath, ["cli.mjs", "--data-dir", folder, ...args], {
     encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, LEAN_DESK_PRIVACY_PYTHON: join(folder, "missing-python") },
   });
   const privateHost = "edge.example.net";
   const fakeKey = "fixture-grok-key-never-shown-in-settings";
@@ -107,7 +108,8 @@ test("the app shares encrypted connection setup and hostname protection with the
   const unmasked = await makeReview("Review the staging plan.");
   assert.match(unmasked.outbound.text, /edge\.example\.net/);
   cli("mask", "add", privateHost, "--subdomains");
-  assert.match(cli("scan", "Use edge.example.net"), /\[HOSTNAME_0001\]/);
+  assert.match((await request("POST", "/api/privacy/scan", { text: "Use edge.example.net" })).sanitized,
+    /\[HOSTNAME_0001\]/);
   const approve = (preview, expected = 200) => request("POST", "/api/frontier/execute", {
     reviewId: preview.id, approvalId: preview.outbound.approvalId,
     provider: "grok", model, approved: true,
@@ -125,7 +127,8 @@ test("the app shares encrypted connection setup and hostname protection with the
   assert.equal(sent.answer, `Use ${privateHost}.`);
   assert.equal(sent.privacyReceipt.outboundSha256, sha256(preview.outbound.text));
   assert.ok(!cli("receipts", sent.conversationId).includes(privateHost));
-  assert.doesNotMatch(cli("chat", "--preview", `Review ${privateHost}`), /edge\.example\.net/);
+  assert.throws(() => cli("chat", "--preview", `Review ${privateHost}`),
+    /Presidio \+ spaCy scanner is unavailable/);
   assert.equal(captures.frontier.length, 1);
 
   await request("POST", "/api/chat", { model: local, webSearchMode: "on", deepReadMode: "on",

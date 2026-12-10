@@ -140,7 +140,7 @@
           <div>
             <span class="shield-eyebrow">Protected by Document Shield</span>
             <h2 id="approval-title">Protect before sending</h2>
-            <p>Detection and identity restoration happen on this device.</p>
+            <p id="shield-detector">Detection and identity restoration happen on this device.</p>
           </div>
         </div>
         <div class="dialog-body">
@@ -695,9 +695,17 @@
                   <option value="365">1 year</option>
                 </select></label
               ><label class="toggle"
-                ><input type="checkbox" id="setting-pii" name="piiScan" /> Scan
-                for PII before external use</label
+                ><input type="checkbox" id="setting-pii" name="piiScan" /> Enable
+                local masking tools</label
               >
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary>Local privacy detector</summary>
+            <div class="settings-section">
+              <small>Presidio + spaCy and the built-in rules scan frontier requests and web search queries. Those features stay blocked if the local scanner is unavailable.</small>
+              <button type="button" id="check-privacy-detector">Check local scanner</button>
+              <small id="privacy-detector-status" role="status"></small>
             </div>
           </details>
           <details class="settings-group application-update">

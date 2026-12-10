@@ -60,6 +60,7 @@ const definitions = [
   rule("MATTER_ID", "Legal matter identifier", 0.93, /\bMatter(?:\s+ID|\s+Number|\s+No\.?)\s*[:#-]?\s*([A-Z0-9-]{4,30})\b/gi, { capture: 1 }),
   rule("USERNAME", "Username", 0.88, /\b(?:Username|User ID|Login)\s*[:#-]?\s*([A-Z0-9._-]{3,40})\b/gi, { capture: 1 }),
   rule("COMPANY", "Company or organization", 0.91, /\b(?:(?:Client|Vendor|Customer|Employer)\s+)?(?:Company|Organization|Business)\s*:\s*([A-Z][A-Za-z0-9&.'’-]*(?:\s+[A-Z][A-Za-z0-9&.'’-]*){0,6}\s+(?:LLC|L\.L\.C\.|Inc\.?|Corporation|Corp\.?|Company|Co\.?|Ltd\.?|LP|LLP))(?=\s*(?:[,;.!?]|\r?\n|$))/gi, { capture: 1 }),
+  rule("COMPANY", "Company or organization", 0.86, /(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}\p{N}&'’.-]*[ \t]+){1,6}(?:LLC|LLP|PLLC|L\.L\.C\.?|Inc|Corp|Ltd)(?![\p{L}\p{N}])/gu),
   rule("PERSON", "Named person", 0.88, /\b(?:(?:New|Primary|Secondary|Vendor|Client|Customer|Project|Legal|Authorized)\s+)?(?:Name|Client|Customer|Vendor|Contact|Employee|Patient|Applicant|Attorney|Witness|Signer|Signatory|Representative|Owner|Principal|Project Manager)\s*:\s*([A-Z][a-z'’-]+(?:\s+(?:[A-Z]\.|[A-Z][a-z'’-]+)){1,3})(?=\s*(?:[,;.!?]|\r?\n|$))/gi, { capture: 1, validator: "person" }),
 ];
 
@@ -325,8 +326,43 @@ function applyPartyBundles(text, occurrences, ledger = []) {
   return occurrences;
 }
 
+function supplementalFindings(text, detected, spans = [], profile = "strict") {
+  const allowed = profiles[profile] || profiles.strict;
+  const byType = new Map();
+  for (const { start, end, type, confidence } of spans) {
+    if (!allowed.has(type)) continue;
+    const group = byType.get(type) || [];
+    group.push({ start, end, confidence });
+    byType.set(type, group);
+  }
+  const additions = [];
+  for (const [type, group] of byType) {
+    const original = detected.filter(item => item.type === type);
+    const combined = [...group, ...original].sort((a, b) => a.start - b.start || b.end - a.end);
+    const merged = [];
+    for (const range of combined) {
+      const last = merged.at(-1);
+      if (last && range.start < last.end) {
+        last.end = Math.max(last.end, range.end);
+        last.confidence = Math.max(last.confidence, range.confidence);
+      } else merged.push({ ...range });
+    }
+    for (const { start, end, confidence } of merged) {
+      if (original.some(item => item.start === start && item.end === end)) continue;
+      const value = text.slice(start, end);
+      additions.push({ id: findingId(type, start, end, value), type, label: privacyTypes[type],
+        start, end, confidence, value, active: true, source: "presidio" });
+    }
+  }
+  // Broaden a name when matching recognizers found overlapping parts of the same entity.
+  // A model guess must not replace a deterministic result of a different entity type.
+  return [...detected.filter(item => !additions.some(span => span.type === item.type &&
+    span.start <= item.start && span.end >= item.end)), ...additions];
+}
+
 export function scanSensitive(text, options = {}) {
-  const detected = options.detect === false ? [] : detectSensitiveText(text, options);
+  const detected = options.detect === false ? [] :
+    supplementalFindings(text, detectSensitiveText(text, options), options.enhancedSpans, options.profile);
   const manual = manualCandidates(text, options.manualFindings);
   const hostnames = [...hostnameMatches(text, options.hostnameMasks)].map(match => ({
     id: findingId("HOSTNAME", match.index, match.index + match[0].length, match[0]),

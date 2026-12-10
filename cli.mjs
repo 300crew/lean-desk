@@ -16,6 +16,7 @@ const help = `Lean Desk CLI
   lean-desk setup --set-key VARIABLE | --clear-key VARIABLE
   lean-desk mask list | add HOST [--subdomains] | remove HOST
   lean-desk templates
+  lean-desk privacy-check
   lean-desk scan [--template ID] [--file FILE | text | stdin]
   lean-desk models [--external]
   lean-desk chat [text | --file FILE | stdin] [--model MODEL] [--conversation UUID] [--web] [--deep-read]
@@ -118,6 +119,11 @@ async function main() {
     const next = rules.filter(item => item.hostname !== updated.hostname);
     if (action === "add") next.push(updated);
     return json((await call("/api/privacy/hostnames", "PUT", { rules: next })).rules);
+  }
+  if (command === "privacy-check") {
+    const result = await call("/api/privacy/detector");
+    if (!result.ready) throw new Error(result.detail);
+    return json(result);
   }
   if (command === "scan") {
     const { sanitized } = await call("/api/privacy/scan", "POST", { text: await inputText(flags.file, args), templateId: flags.template });

@@ -4,17 +4,20 @@ Lean Desk is a local-first chat workspace. It tries to use the smallest tool or 
 
 This is a standalone project. A fresh checkout starts with no chats, provider credentials, remote model endpoint, or account-specific settings. Bring your own model connection or connect to a company-managed inference server. No particular computer model is required.
 
-**What is Document Shield?** It's Electrify Solutions' name for a set of privacy techniques: find sensitive text, replace it with stable placeholders, review exactly what would leave the device, and restore the original values locally when appropriate. Lean Desk applies that workflow to chat. The separate Document Shield document app also uses Presidio and spaCy for detection; Lean Desk ships a JavaScript scanner instead. See [how Document Shield works](docs/DOCUMENT_SHIELD.md), or try the [standalone Presidio + spaCy lab](docs/PRESIDIO_SPACY_LAB.md).
+**What is Document Shield?** It's Electrify Solutions' name for a set of privacy techniques: find sensitive text, replace it with stable placeholders, review exactly what would leave the device, and restore the original values locally when appropriate. Lean Desk applies that workflow to chat with its own JavaScript rules plus a local Presidio and spaCy detector. It does not require the separate Document Shield app. See [how Document Shield works](docs/DOCUMENT_SHIELD.md), or try the [standalone Presidio + spaCy lab](docs/PRESIDIO_SPACY_LAB.md).
 
 Building with an AI coding assistant? Start with [AGENTS.md](AGENTS.md) for local setup, testing, and Mac and Windows packaging.
 
 ## Start here
 
-1. Install Node.js 24 LTS and clone this private repository after accepting your invitation.
-2. Run `npm ci`, then `npm run desktop` for the desktop window or `npm start` and open [the local browser interface](http://127.0.0.1:4196/). Neither mode needs a public website.
-3. Start Ollama or LM Studio on your device and install or load a chat model, or get an endpoint from your company’s inference administrator. In Lean Desk, open **Settings → Connections**, enter the URL and any required token, then choose **Test saved model connections**. **Settings → Refresh models** updates the picker.
-4. For a frontier provider or a web tool, add your own key under **Settings → Connections**. Cloud model tests fetch the catalog without sending a prompt. Web keys show whether they are configured, not whether the provider accepted them. In a chat, **Tools** holds the model, web search, and Deep Read controls.
-5. Open **Settings → Masking templates** and make a copy of **Contract review**. Add a text mask or a fictional hostname such as `build.example.test` using **Add hostname mask**. In a chat, choose **Tools → Model → Frontier**, pick the template, and check the placeholder in the protected preview. Cancel if you just want to inspect it. In the same template editor, expand **Hostname masks for all chats** for hosts that should always be protected across the workspace.
+After accepting your invitation, get the Apple Silicon or Intel Mac DMG or the Windows x64 installer from [GitHub Actions](https://github.com/300crew/lean-desk/actions/workflows/build-desktop.yml) (open the latest successful run and look under **Artifacts**) or a tagged [GitHub release](https://github.com/300crew/lean-desk/releases). Starting with v0.2.0, the installers include Python, Presidio, spaCy, and the English model. They do not need a system Python installation or a model download. See [test-build signing notes](docs/DESKTOP_DISTRIBUTION.md) before installing on a managed computer.
+
+If you prefer source or need the CLI, install Node.js 24 LTS, clone this repository, and run `npm ci`. Run `npm run desktop`, or run `npm start` and open [the local browser interface](http://127.0.0.1:4196/). Source users also need Python 3.11 and `npm run privacy:setup` to enable frontier chat, web search, and local masking. The setup installs the scanner in the ignored `.venv-pii` directory. Ordinary local chats work without it.
+
+1. Open **Settings → Super User setup → Local privacy detector → Check local scanner** to verify the detector offline. From source, `npm run cli -- privacy-check` runs the same check.
+2. Start Ollama or LM Studio on your device and install or load a chat model, or get an endpoint from your company’s inference administrator. In Lean Desk, open **Settings → Connections**, enter the URL and any required token, then choose **Test saved model connections**. **Settings → Refresh models** updates the picker.
+3. Open **Settings → Masking templates** and make a copy of **Contract review**. Add a text mask or a fictional hostname such as `build.example.test` using **Add hostname mask**. In a chat, choose **Tools → Model → Frontier**, pick the template, and check the placeholder in the protected preview. Cancel if you just want to inspect it. In the same template editor, expand **Hostname masks for all chats** for hosts that should always be protected across the workspace.
+4. For a frontier provider or a web tool, add your own key under **Settings → Connections**. Cloud model tests fetch the catalog without sending a prompt. In a chat, **Tools** holds the model, web search, and Deep Read controls.
 
 ### Keep a long conversation protected
 
@@ -53,6 +56,7 @@ lean-desk connections --test
 lean-desk models --external
 lean-desk mask add example.test --subdomains
 lean-desk templates
+lean-desk privacy-check
 lean-desk scan --template builtin-legal --file ./fictional-contract.txt
 lean-desk scan 'Notify build.example.test before the maintenance window.'
 lean-desk chat 'Draft a one-paragraph maintenance notice.'
@@ -69,6 +73,6 @@ lean-desk receipts CONVERSATION_UUID
 - The Node server binds to loopback; the Electron window and browser use that local server. The CLI invokes the same handlers in-process without opening a port.
 - A rules-first router can use local text processing, a small local model, or a more capable local model. You can pin a model, configure role defaults, or explicitly select frontier and review the send.
 - Local SQLite stores chats, settings, notes, collections, and receipts. Attachments are stored as local files with extracted text. Read [Privacy and outbound data](docs/PRIVACY.md) before moving workspaces or using confidential material.
-- Lean Desk's Document Shield–style workflow uses its own JavaScript recognizers, manual masking, and conversation ledger. It does not run or require the separate Python detector. See [the detector and workflow comparison](docs/DOCUMENT_SHIELD.md).
+- The local Presidio + spaCy worker proposes spans. Lean Desk's JavaScript rules, templates, and conversation ledger decide which spans become placeholders and prepare the exact preview. No model call or network service detects PII for this workflow. See [the detector and workflow comparison](docs/DOCUMENT_SHIELD.md).
 
 Run `npm test` for unit and mocked integration checks and `npm run verify:repo` to check staged/tracked source for private files. See [desktop distribution](docs/DESKTOP_DISTRIBUTION.md) for installer builds and [security reporting](SECURITY.md) for responsible disclosure.

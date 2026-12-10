@@ -43,7 +43,7 @@ test("frontier approval binds the full fictional contract, earlier replies, and 
   });
 
   const { createWorkspaceServer, sha256 } = await import("./server.mjs");
-  const app = createWorkspaceServer();
+  const app = createWorkspaceServer({ detectPrivacy: async () => [] });
   const listening = once(app, "listening");
   app.listen(0, "127.0.0.1");
   await listening;

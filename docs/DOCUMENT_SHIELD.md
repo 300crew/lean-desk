@@ -2,7 +2,7 @@
 
 **Document Shield** is Electrify Solutions' name for a set of privacy techniques: detect sensitive text locally, replace it with stable placeholders, let the user review what would leave the device, and restore approved placeholders on the device. It's also the name of our separate document app. Lean Desk adapts the workflow for chat, including earlier replies and attachments. You don't need to install the separate app.
 
-The most important distinction: **the document app uses Microsoft Presidio and spaCy; Lean Desk does not.** Lean Desk reimplements the matching and review workflow in JavaScript. Reusing a workflow does not imply identical detection coverage.
+Both apps use **Presidio and spaCy**, but Lean Desk does not embed the document app or its entire Python engine. Lean Desk uses a small, isolated Python worker for detection and keeps the conversation workflow in JavaScript. The models, profiles, and rules can differ, so this does not imply identical detection coverage.
 
 Want to try the Python tools yourself? Start with the [standalone Presidio + spaCy lab](PRESIDIO_SPACY_LAB.md). It is not part of Lean Desk's runtime or installer.
 
@@ -31,9 +31,11 @@ What we changed around that base:
 
 ## What Lean Desk does with that workflow
 
-Lean Desk uses [its own JavaScript detection](../privacy.mjs), [masking templates](../masking-templates.mjs), and [an encrypted conversation identity ledger](../privacy-ledger.mjs). There is no Python service, Presidio Analyzer, spaCy model, or LLM privacy judge in this path. An optional model for *task routing* is a different feature; it does not decide which text is safe to send.
+Lean Desk runs a [local Python worker](../privacy-python/worker.py) using Presidio and spaCy for names, organizations, and selected structured identifiers. The worker does not open a port, and the app disables Python socket connections for the scan. It returns spans to [its JavaScript scanner](../privacy.mjs), which applies the chat's [masking templates](../masking-templates.mjs) and [encrypted conversation identity ledger](../privacy-ledger.mjs). There is no LLM privacy judge in this path. An optional model for *task routing* is a different feature; it does not decide which text is safe to send.
 
-For example, suppose a local assistant reply contains the fictional label `juniperbird-lodestar-817`. That project code has no standard pattern, so the scanner may miss it. Add the exact text as an **Always protect** rule in the ledger. On the next frontier turn Lean Desk rescans the earlier reply as well as the new question; the external preview now shows `[CONFIDENTIAL_0001]` in place of the code. If the provider returns the token, Lean Desk can restore the value in the revealed view without the provider receiving the mapping.
+Desktop installers bundle the small English model and the entire scanner. Source users can run `npm run privacy:setup`; the larger English model is optional in source runs. Ordinary on-device chat does not need a detector, but frontier requests and web searches fail closed without it. See [desktop scanner setup](DESKTOP_DISTRIBUTION.md#local-privacy-scanner).
+
+For example, suppose a local assistant reply contains the fictional label `juniperbird-lodestar-817`. That project code has no standard pattern, so even the hybrid scanner may miss it. Add the exact text as an **Always protect** rule in the ledger. On the next frontier turn Lean Desk rescans the earlier reply as well as the new question; the external preview now shows `[CONFIDENTIAL_0001]` in place of the code. If the provider returns the token, Lean Desk can restore the value in the revealed view without the provider receiving the mapping.
 
 The ledger maintains consistent tokens as a conversation grows. The preview lists new or deliberately unmasked findings first; the full outbound input and separate system instructions remain available. You still approve each external send. Receipts fingerprint the text sent and the protected answer. They do not certify perfect detection, verify provider retention practices, or prove that all fields of the HTTP request were identical to the preview. Review the full input for unexpected values, or stay on-device with web tools disabled when the material should never leave your computer.
 

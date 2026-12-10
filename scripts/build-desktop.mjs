@@ -3,16 +3,19 @@ import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildPrivacyRuntime } from "./build-privacy-runtime.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const [mode = "dir", arch] = process.argv.slice(2);
-const supportedModes = new Set(["dir", "mac", "win"]);
+const supportedModes = new Set(["dir", "mac", "win", "win-installer"]);
 const supportedArchitectures = new Set([undefined, "arm64", "x64"]);
 
 if (!supportedModes.has(mode) || !supportedArchitectures.has(arch))
-  throw new Error("Usage: node scripts/build-desktop.mjs <dir|mac|win> [arm64|x64]");
+  throw new Error("Usage: node scripts/build-desktop.mjs <dir|mac|win|win-installer> [arm64|x64]");
 if (mode === "mac" && process.platform !== "darwin")
   throw new Error("macOS installers must be built on macOS.");
+if (mode.startsWith("win") && process.platform !== "win32")
+  throw new Error("Windows installers must be built on Windows.");
 
 const label = `${mode}-${arch || process.arch}`;
 const output = join(tmpdir(), "lean-desk-desktop-build", label);
@@ -23,9 +26,10 @@ const targetArguments =
     ? ["--dir"]
     : mode === "mac"
       ? ["--mac", "dmg", "zip"]
-      : ["--win", "nsis", "portable"];
+      : mode === "win-installer" ? ["--win", "nsis"] : ["--win", "nsis", "portable"];
 if (arch) targetArguments.push(`--${arch}`);
 
+await buildPrivacyRuntime(arch);
 await rm(output, { force: true, recursive: true });
 await mkdir(output, { mode: 0o700, recursive: true });
 

@@ -621,9 +621,10 @@ test("configuration supports private LAN and HTTPS tunnel routes", () => {
     /must use HTTPS/,
   );
 });
-test("configuration accepts only the curated presentation palettes", () => {
+test("configuration accepts the four app layouts independently of the curated palettes", () => {
   const themes = [
     "electrify",
+    "fluent-blue",
     "slate",
     "blueprint",
     "redwood",
@@ -631,8 +632,13 @@ test("configuration accepts only the curated presentation palettes", () => {
     "executive",
     "midnight",
   ];
-  for (const theme of themes)
-    assert.equal(validateConfig({ theme }).theme, theme);
+  for (const appearance of ["windows-11", "macos", "gnome", "chatgpt"])
+    for (const theme of themes) {
+      const result = validateConfig({ appearance, theme });
+      assert.equal(result.theme, theme);
+      assert.equal(result.appearance, appearance);
+    }
+  assert.throws(() => validateConfig({ appearance: "untrusted-style" }), /App style is invalid/);
   assert.throws(
     () => validateConfig({ theme: "untrusted-theme" }),
     /Theme is invalid/,

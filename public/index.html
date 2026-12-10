@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="electrify">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -11,10 +11,17 @@
     <link rel="stylesheet" href="/brand.css" />
     <link rel="stylesheet" href="/math.css" />
     <link rel="stylesheet" href="/setup.css" />
+    <link rel="stylesheet" href="/desktop-palettes.css" />
+    <link rel="stylesheet" href="/desktop-appearance.css" />
+    <link rel="stylesheet" href="/settings.css" />
+    <link rel="stylesheet" href="/content.css" />
+    <link rel="stylesheet" href="/interface.css" />
+    <link rel="stylesheet" href="/conversation.css" />
+    <link rel="stylesheet" href="/chatgpt-layout.css" />
   </head>
-  <body>
+  <body data-appearance="windows-11">
     <div class="app-shell">
-      <aside class="sidebar">
+      <aside class="sidebar" id="workspace-sidebar">
         <div class="brand">
           <img
             class="brand-logo brand-logo-lean"
@@ -22,18 +29,16 @@
             alt="Lean Desk"
           />
           <div class="brand-meta">
+            <strong class="fluent-wordmark">Lean Desk</strong>
             <small>Private workspace</small>
           </div>
         </div>
-        <button class="new-button" id="new-chat">＋ New task</button>
-        <nav>
-          <button class="active">Conversations</button
-          ><button>Local outputs</button
-          ><button id="settings-button">Super User setup</button>
-          <button id="open-connections">Connections</button>
-          <button id="open-hostnames">Hostname masks</button>
+        <button class="new-button" id="new-chat"><span class="new-task-plus" aria-hidden="true">＋</span> New chat</button>
+        <nav aria-label="Workspace tools">
+          <button type="button" id="notes-button"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#note" /></svg>Notes manager</button>
+          <button type="button" id="collections-button"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#folder" /></svg>Collection manager</button>
         </nav>
-        <div class="recent-label">Recent</div>
+        <div class="recent-label">Recent chats</div>
         <div id="history" class="history"></div>
         <div class="device">
           <span id="device-dot"></span>
@@ -46,7 +51,7 @@
       <main>
         <header>
           <div>
-            <strong id="conversation-title">New task</strong
+            <strong id="conversation-title">New chat</strong
             ><small>History stored on this device</small>
           </div>
           <div class="header-actions">
@@ -54,44 +59,42 @@
               Privacy ledger
             </button
             >
-            <span class="profile-badge" id="profile-badge">Super User</span
-            ><span class="private-badge">● Private by default</span
-            ><button class="refresh" id="refresh-models">Refresh models</button>
+            <details class="workspace-disclosure settings-menu" id="workspace-settings">
+              <summary><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#settings" /></svg>Settings</summary>
+              <div class="settings-menu-panel">
+                <button type="button" id="settings-button"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#settings" /></svg>Super User setup</button>
+                <button type="button" id="open-connections"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#link" /></svg>Connections</button>
+                <button type="button" id="open-templates"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#shield" /></svg>Masking templates</button>
+                <button type="button" id="refresh-models"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#refresh" /></svg>Refresh models</button>
+              </div>
+            </details>
           </div>
         </header>
         <section class="workspace">
           <div class="welcome" id="welcome">
-            <p class="eyebrow">LEAN DESK · APPROPRIATE FOR THE TASK</p>
+            <span class="welcome-mark" aria-hidden="true"><img src="/lean-desk-mark.svg" alt="" width="30" height="30" /></span>
+            <p class="eyebrow">PRIVATE WORKSPACE</p>
             <h1>What would you like to accomplish?</h1>
             <p id="welcome-description">
               Describe the outcome. Lean Desk chooses the lightest capable
               model and asks before sending a chat to a frontier provider.
               Set up your models and optional web tools in Connections.
             </p>
-            <div class="ladder" aria-label="AI escalation path">
-              <span><b>1</b> Shield</span><i>→</i
-              ><span><b>2</b> Spark or Compass</span><i>→</i
-              ><span><b>3</b> Forge or Atlas</span><i>→</i
-              ><span class="frontier-step"><b>4</b> Frontier approval</span>
-            </div>
           </div>
           <div class="starters" id="starters">
-            <button>Summarize a document</button
-            ><button>Anonymize sensitive data</button
-            ><button>Edit an image</button>
+            <button type="button" data-starter="summarize"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#note" /></svg>Summarize a document</button>
+            <button type="button" data-starter="mask"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#shield" /></svg>Anonymize sensitive text</button>
+            <button type="button" data-starter="draft"><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#edit" /></svg>Draft an email</button>
           </div>
           <div class="messages" id="messages" aria-live="polite"></div>
-          <div class="route route-empty" id="route">
-            <span class="route-icon">↝</span>
-            <div>
-              <strong id="route-title">Automatic routing is ready</strong
-              ><small id="route-detail"
-                >Your request will be matched to the leanest capable
-                tool.</small
-              >
-            </div>
-            <span class="route-state" id="route-state">Local first</span>
-          </div>
+          <details class="route route-empty" id="route">
+            <summary>
+              <span class="route-icon" aria-hidden="true">↝</span>
+              <strong id="route-title">Automatic routing is ready</strong>
+              <span class="route-state" id="route-state">Local first</span>
+            </summary>
+            <small id="route-detail">Your request will be matched to the lightest capable model or tool.</small>
+          </details>
           <form class="composer" id="composer">
             <textarea
               id="message"
@@ -99,43 +102,44 @@
               placeholder="Describe the outcome you need…"
             ></textarea>
             <div class="composer-bar">
-              <select id="model" aria-label="Model">
-                <option value="auto">Auto · choose the leanest capable</option>
-                <option value="frontier">
-                  Frontier · approval required
-                </option></select
-              ><span class="automatic-note" id="automatic-note" hidden
-                >Automatic · your administrator chose the available tools</span
-              >
-              <div>
-                <button
-                  type="button"
-                  class="attach"
-                  aria-label="File attachments are coming next"
-                  title="File attachments are coming next"
-                  disabled
-                >
-                  ＋</button
-                ><button class="send">Run ↑</button>
+              <button type="button" class="attach" aria-label="Attach files for local analysis" title="Attach files for local analysis">
+                <svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#plus" /></svg>
+              </button>
+              <details class="workspace-disclosure composer-tools" id="composer-tools">
+                <summary><svg class="fluent-icon" aria-hidden="true"><use href="/fluent-icons.svg#settings" /></svg><span>Tools</span><span id="tools-state" hidden></span><span id="context-pressure" hidden>Context</span></summary>
+                <div class="composer-tools-panel">
+                  <label id="model-field">Model<select id="model">
+                    <option value="auto">Auto · right-sized</option>
+                    <option value="frontier">Frontier · approval required</option>
+                  </select></label>
+                  <p class="automatic-note" id="automatic-note" hidden>Automatic · your administrator chose the available tools</p>
+                  <div id="composer-web-controls"></div>
+                  <div class="composer-options" id="composer-options"></div>
+                </div>
+              </details>
+              <div class="composer-submit">
+                <button class="send" type="submit" data-action="send">
+                  <span class="send-label">Send</span>
+                  <svg class="send-icon" aria-hidden="true"><use href="/fluent-icons.svg#up" /></svg>
+                </button>
               </div>
             </div>
           </form>
-          <p class="privacy-note">
-            <span>⌂</span> Conversation history stays here. External AI requires
-            a reviewed, one-time approval.
-          </p>
+          <footer class="workspace-footer" aria-label="Product maker">
+            <img class="workspace-maker" src="/electrify-solutions-lockup.svg" alt="Electrify Solutions, LLC" width="430" height="82" />
+          </footer>
         </section>
       </main>
     </div>
-    <dialog id="approval-dialog" class="shield-dialog">
+    <dialog id="approval-dialog" class="shield-dialog" aria-labelledby="approval-title">
       <form class="dialog-card" id="shield-form">
         <div class="dialog-heading">
           <div class="shield-mark" aria-hidden="true">
             <img src="/document-shield-icon.svg" alt="" />
           </div>
           <div>
-            <span class="shield-eyebrow">Document Shield · external boundary</span>
-            <h2>Protect before sending</h2>
+            <span class="shield-eyebrow">Protected by Document Shield</span>
+            <h2 id="approval-title">Protect before sending</h2>
             <p>Detection and identity restoration happen on this device.</p>
           </div>
         </div>
@@ -148,7 +152,7 @@
           </div>
           <div class="shield-summary">
             <div><small>Local risk signal</small><strong id="shield-risk">0</strong><span>/ 100</span></div>
-            <label>Protection profile<select id="shield-profile"><option value="strict">Strict · presentation safe</option><option value="personal">Personal</option><option value="business">Business</option><option value="legal">Legal</option></select></label>
+            <label>Masking template<select id="shield-template" aria-label="Choose masking template"></select></label>
             <div><small>Identity mapping</small><strong>LOCAL</strong><span>never sent</span></div>
           </div>
           <div
@@ -158,13 +162,14 @@
           ></div>
           <div class="shield-ledger" id="shield-ledger" aria-live="polite"></div>
           <div class="shield-columns">
-            <section><div class="panel-title"><strong>Detected locally</strong><span id="finding-count"></span></div><div id="findings" class="finding-list"></div></section>
+            <section><div class="panel-title"><strong>Review changes</strong><span id="finding-count"></span></div><div id="findings" class="finding-list"></div></section>
             <section class="outbound-preview" aria-label="Exact frontier request">
-              <div class="panel-title"><strong>Exact text sent to the frontier model</strong><span id="shield-history-count"></span></div>
-              <pre id="sanitized" tabindex="0" aria-label="Exact conversation and request text"></pre>
-              <details class="outbound-instructions">
-                <summary>Model instructions also sent</summary>
-                <pre id="shield-system" tabindex="0" aria-label="Exact model instructions"></pre>
+              <div class="panel-title"><strong>Protected current request</strong><span id="shield-history-count"></span></div>
+              <pre id="sanitized-request" tabindex="0" aria-label="Protected current request"></pre>
+              <details id="full-frontier-preview" class="outbound-instructions">
+                <summary>View exact outbound text and system instructions</summary>
+                <pre id="sanitized" tabindex="0" aria-label="Exact conversation and request text"></pre>
+                <p>System instructions</p><pre id="shield-system" tabindex="0" aria-label="Exact model instructions"></pre>
               </details>
             </section>
           </div>
@@ -179,7 +184,7 @@
             </div>
             <small id="paint-status" aria-live="polite">The private source and identity map stay on this device.</small>
           </details>
-          <p class="mapping-note">Turn off any false positive before approval. Placeholders such as <code>[PERSON_0001]</code> travel externally; the matching identity does not. Automated detection can miss sensitive information, so your review remains required.</p>
+          <p class="mapping-note">Review new findings and any values left visible. Previously approved masks are reused; manage them in the conversation ledger. Automated detection can still miss sensitive text. The full preview is always available.</p>
           <div class="provider-picker">
             <label>External provider<select id="frontier-provider"></select></label>
             <label>Right-sized model<select id="frontier-model"></select></label>
@@ -187,7 +192,7 @@
           </div>
           <div id="provider-status" class="provider-status"></div>
           <p class="shield-review-status" id="shield-review-status" role="status" hidden></p>
-          <label class="confirm"><input type="checkbox" id="confirm-send" disabled /> I reviewed the full text, including any earlier messages, and approve this paid request to the selected model once.</label>
+          <label class="confirm"><input type="checkbox" id="confirm-send" disabled /> I reviewed the changes and approve this exact protected snapshot for one send to the selected paid model.</label>
         </div>
         <div class="dialog-actions">
           <button type="button" id="keep-local">Keep local</button>
@@ -199,6 +204,7 @@
     <dialog
       id="privacy-ledger-dialog"
       class="privacy-ledger-dialog"
+      aria-labelledby="privacy-ledger-title"
       tabindex="-1"
     >
       <form method="dialog" class="dialog-card privacy-ledger-card">
@@ -207,19 +213,38 @@
             <img src="/document-shield-icon.svg" alt="" />
           </div>
           <div>
-            <span class="shield-eyebrow">Local privacy ledger</span>
-            <h2>Privacy ledger &amp; external receipts</h2>
+            <span class="shield-eyebrow">Protected by Document Shield</span>
+            <h2 id="privacy-ledger-title">Privacy ledger &amp; external receipts</h2>
             <p>
               The mapping is decrypted only on this device and is never included
               in an external AI request.
             </p>
           </div>
         </div>
-        <div
-          class="privacy-ledger-summary"
-          id="privacy-ledger-summary"
-        ></div>
+        <div class="privacy-ledger-body">
+        <div class="privacy-ledger-summary" id="privacy-ledger-summary"></div>
         <div class="privacy-ledger-list" id="privacy-ledger-list"></div>
+        <section class="ledger-edit-panel" aria-labelledby="ledger-edit-title">
+          <h3 id="ledger-edit-title">Rules for future turns</h3>
+          <p>Protect additional text or allow a false positive for this chat. This does not change past receipts or any assigned tokens. Required rules still apply.</p>
+          <label>Conversation template <select id="ledger-template"></select></label>
+          <div id="ledger-rule-list"></div>
+          <div class="ledger-rule-input">
+            <label>Exact text <input id="ledger-rule-value" autocomplete="off" maxlength="500" /></label>
+            <label>Rule <select id="ledger-rule-action"><option value="protect">Always protect</option><option value="allow">Allow unmasked if no required rule applies</option></select></label>
+            <label>Placeholder type <select id="ledger-rule-type"></select></label>
+            <button type="button" id="ledger-stage-rule">Add / update rule</button>
+          </div>
+          <label id="ledger-allow-warning" hidden><input type="checkbox" id="ledger-confirm-allow" /> I understand newly allowed text can be sent unmasked.</label>
+          <button type="button" id="ledger-save-rules">Save ledger changes</button>
+          <details class="ledger-template-copy">
+            <summary>Save protection rules as a template</summary>
+            <p>Copy the selected template and your explicit Always protect rules. Discovered identities, receipts, and unmask exceptions stay with this conversation.</p>
+            <label>New template name <input id="ledger-template-name" autocomplete="off" maxlength="80" /></label>
+            <button type="button" id="ledger-copy-template">Save as template</button>
+          </details>
+          <p id="ledger-rule-status" role="status"></p>
+        </section>
         <section class="privacy-receipts-section">
           <div class="panel-title">
             <strong>External privacy receipts</strong>
@@ -235,12 +260,13 @@
           The database stores an encrypted ledger. Its encryption key is
           stored separately in the owner-only local key file.
         </p>
+        </div>
         <div class="dialog-actions">
           <button value="close" class="approve">Close ledger</button>
         </div>
       </form>
     </dialog>
-    <dialog id="settings-dialog">
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
       <form
         method="dialog"
         class="dialog-card settings-card"
@@ -249,11 +275,8 @@
         <div class="dialog-heading">
           <div class="settings-symbol">⚙</div>
           <div>
-            <h2>Super User setup</h2>
-            <p>
-              Choose the experience; ordinary users never need to know model
-              names.
-            </p>
+            <h2 id="settings-title">Super User setup</h2>
+            <p>Manage appearance, model routing, and provider policies.</p>
           </div>
         </div>
         <div class="dialog-body settings-grid">
@@ -275,46 +298,49 @@
               <option value="local-user">
                 Automatic user · private local only
               </option>
-            </select></label
-          ><label
-            >Color palette<select id="setting-theme" name="theme">
+            </select></label>
+          <label>Assistant name<input id="setting-workspace-name" name="workspaceName" maxlength="40" placeholder="Lean Desk" required />
+            <small>Changes the chat author and window title.</small>
+          </label>
+          <div class="settings-section appearance-settings">
+            <strong>Appearance</strong><small>Pick an app style, then choose its colors. Text size and control spacing stay the same.</small>
+          </div>
+          <label>App style<select id="setting-appearance" name="appearance">
+              <option value="windows-11">Windows 11 · Fluent</option>
+              <option value="macos">macOS · sidebar and unified toolbar</option>
+              <option value="gnome">GNOME · header bar and rounded controls</option>
+              <option value="chatgpt">ChatGPT · conversation-first layout</option>
+            </select></label>
+          <label>Color palette<select id="setting-theme" name="theme">
               <option value="electrify">
-                Heritage · ivory, green, terracotta
+                Heritage · forest, antique brass, cream
               </option>
+              <option value="fluent-blue">Fluent Blue · cobalt, apricot, white</option>
               <option value="slate">
-                Slate Workshop · graphite, steel, amber
+                Slate Workshop · charcoal, steel, bronze
               </option>
               <option value="blueprint">
-                Coastal Blueprint · navy, cyan, sand
+                Coastal Blueprint · teal, coral, seashell
               </option>
               <option value="redwood">
-                Redwood Studio · burgundy, blush, cream
+                Redwood Studio · wine, sage, blush
               </option>
-              <option value="alpine">Alpine Field · spruce, sage, mist</option>
+              <option value="alpine">Alpine Field · spruce, lilac, frost</option>
               <option value="executive">
-                Executive Ledger · ink, pearl, gold
+                Executive Ledger · ink, champagne, pearl
               </option>
               <option value="midnight">
-                Midnight Copper · charcoal, copper, parchment
+                Midnight Copper · copper, jade, parchment
               </option></select
             ><span
               class="palette-preview"
               id="palette-preview"
               aria-label="Selected palette preview"
-              ><i></i><i></i><i></i><i></i></span
+              ><i></i><i></i><i></i><i></i><i></i></span
           ></label>
-          <label
-            >Assistant name<input
-              id="setting-workspace-name"
-              name="workspaceName"
-              maxlength="40"
-              placeholder="Lean Desk"
-              required
-            /><small
-              >Controls the name used for AI responses and the browser title.
-              The selected palette controls the top-left brand.</small
-            ></label
-          >
+          <details class="settings-group">
+          <summary>Model assignments</summary>
+          <div class="advanced-settings">
           <div class="settings-section">
             <strong>Model capability registry</strong
             ><small
@@ -343,6 +369,11 @@
               name="reasoningModel"
             ></select
           ></label>
+          </div>
+          </details>
+          <details class="settings-group">
+          <summary>Model behavior and profiles</summary>
+          <div class="advanced-settings">
           <div class="settings-section">
             <strong>Model behavior</strong
             ><small
@@ -566,12 +597,16 @@
               keys, Cloudflare credentials, endpoints, conversations, or files.</small
             >
           </div>
-          <div class="settings-section frontier-registry">
-            <strong>Frontier provider registry</strong>
+          </div>
+          </details>
+          <details class="settings-group frontier-registry">
+            <summary>Frontier provider registry</summary>
+            <div class="settings-section">
             <small>Use Connections to add your keys. Refresh models to discover available choices.</small>
             <button type="button" id="settings-refresh-frontier">Poll provider models</button>
             <div id="frontier-registry"></div>
-          </div>
+            </div>
+          </details>
           <details>
             <summary>Connection and privacy controls</summary>
             <div class="advanced-settings">
@@ -665,8 +700,9 @@
               >
             </div>
           </details>
-          <div class="settings-section application-update">
-            <strong>Application updates</strong>
+          <details class="settings-group application-update">
+            <summary>Application updates</summary>
+            <div class="settings-section">
             <small id="application-version">Development build</small>
             <a
               href="https://github.com/300crew/lean-desk/releases/latest"
@@ -679,7 +715,8 @@
               behavior in the computer's application-data folder. Automatic
               installation will be enabled after the app is signed and notarized.</small
             >
-          </div>
+            </div>
+          </details>
           <details class="routing-audit">
             <summary>Private routing history</summary>
             <div class="routing-audit-heading">
@@ -699,10 +736,10 @@
             </div>
           </details>
           <div class="secret-note" id="secret-note"></div>
-          <div class="save-status" id="save-status" aria-live="polite"></div>
         </div>
         <div class="dialog-actions">
-          <button value="cancel">Cancel</button
+          <span class="save-status" id="save-status" aria-live="polite"></span>
+          <button type="button" value="cancel">Cancel</button
           ><button type="submit" value="default" class="approve">
             Save Super User setup
           </button>
@@ -712,7 +749,8 @@
     <dialog class="setup-dialog" id="connection-dialog" aria-labelledby="connection-title">
       <form id="connection-form">
         <header><h2 id="connection-title">Connections</h2><button type="button" data-close>Close</button></header>
-        <p>Connect your own models and web services. Keys are saved on this device and never displayed again. Local and network models receive the context needed to answer.</p>
+        <div class="setup-scroll">
+        <p>Connect models on this device or an approved company-hosted inference server. Optional web services can be added separately. Keys are saved on this device and never displayed again. Model servers receive the context needed to answer.</p>
         <fieldset><legend>Model endpoints</legend>
           <label>LM Studio URL<input name="lmStudioUrl" type="url" required></label>
           <label>Ollama URL<input name="ollamaUrl" type="url" required></label>
@@ -720,19 +758,42 @@
           <label>LM Studio route<select name="connectionMode"><option value="auto">Try direct, then configured tunnel</option><option value="direct">Direct only</option><option value="cloudflare">Tunnel only</option></select></label>
         </fieldset>
         <div id="connection-keys"></div>
-        <p id="connection-status" role="status" class="setup-status"></p>
-        <div class="setup-actions"><button type="button" id="test-connections">Test saved model connections</button><button type="submit">Save connections</button></div>
+        </div>
+        <div class="setup-actions"><span id="connection-status" role="status" class="setup-status"></span><button type="button" id="test-connections">Test saved model connections</button><button type="submit">Save connections</button></div>
       </form>
     </dialog>
-    <dialog class="setup-dialog" id="hostname-dialog" aria-labelledby="hostname-title">
-      <form id="hostname-form">
-        <header><h2 id="hostname-title">Hostname masks</h2><button type="button" data-close>Close</button></header>
-        <p>Replace internal hosts with placeholders in frontier previews and protect registered hosts from web tools. Enter a hostname such as <code>vpn.example.test</code>, without a scheme, port, or path.</p>
-        <div id="hostname-rules"></div>
-        <button type="button" id="add-hostname">＋ Add hostname</button>
-        <p id="hostname-status" role="status" class="setup-status"></p>
-        <div class="setup-actions"><button type="submit">Save masks</button></div>
-      </form>
+    <dialog class="setup-dialog" id="template-dialog" aria-labelledby="template-title">
+      <div class="setup-pane">
+        <header><h2 id="template-title">Masking templates</h2><button type="button" data-close>Close</button></header>
+        <div class="setup-scroll">
+          <form id="template-form">
+            <p>Templates set a detection profile and reusable matching rules. Conversation identities aren’t copied. Rules are saved on this device.</p>
+            <fieldset><legend>Template</legend>
+              <label>Saved template<select id="template-select"></select></label>
+              <label>Template name<input id="template-name" maxlength="80" required></label>
+              <label>Detection profile<select id="template-profile"></select></label>
+            </fieldset>
+            <div id="template-rules"></div>
+            <div class="rule-actions">
+              <button type="button" id="template-add-rule">＋ Add text mask</button>
+              <button type="button" id="template-add-hostname">＋ Add hostname mask</button>
+            </div>
+          </form>
+          <details class="workspace-hostnames" id="workspace-hostnames">
+            <summary>Hostname masks for all chats</summary>
+            <form id="hostname-form">
+              <p>These masks apply even when a chat uses a different template. Registered hosts are also protected from web tools. Enter a hostname such as <code>vpn.example.test</code>, without a scheme, port, or path.</p>
+              <div id="hostname-rules"></div>
+              <div class="rule-actions">
+                <button type="button" id="add-hostname">＋ Add workspace hostname</button>
+                <button type="submit" id="save-hostnames">Save workspace masks</button>
+                <span id="hostname-status" role="status" class="setup-status"></span>
+              </div>
+            </form>
+          </details>
+        </div>
+        <div class="setup-actions"><span id="template-status" role="status" class="setup-status"></span><button type="button" id="template-delete">Delete template</button><button form="template-form" type="submit" id="template-save">Save template</button></div>
+      </div>
     </dialog>
     <script type="module" src="/app.js"></script>
     <script type="module" src="/setup.js"></script>

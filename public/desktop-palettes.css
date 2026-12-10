@@ -1,0 +1,125 @@
+/* Color tokens only. Each palette pairs a primary ink with a second hue and distinct surfaces. */
+html[data-theme] {
+  --forest: color-mix(in srgb, var(--accent) 50%, #101c26);
+  --forest-2: color-mix(in srgb, var(--accent) 72%, #101c26);
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, #101c26);
+  --accent-pressed: color-mix(in srgb, var(--accent) 66%, #101c26);
+  --focus: var(--accent);
+  --chrome-shade: color-mix(in srgb, var(--accent) 10%, var(--chrome));
+  --chrome-light: color-mix(in srgb, var(--paper) 18%, var(--chrome));
+  --surface-raised: color-mix(in srgb, var(--paper) 83%, var(--reading-surface));
+  --hover-surface: color-mix(in srgb, var(--accent) 10%, var(--chrome-light));
+  --selection: color-mix(in srgb, var(--accent) 15%, var(--paper));
+  --selection-edge: color-mix(in srgb, var(--accent) 54%, var(--paper));
+  --line: color-mix(in srgb, var(--accent) 21%, var(--paper));
+  --strong-line: color-mix(in srgb, var(--accent) 43%, var(--paper));
+  --soft: color-mix(in srgb, var(--accent) 7%, var(--paper));
+  --control-ink: color-mix(in srgb, var(--accent) 59%, var(--text));
+  --chat-tint: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  --palette-bloom: color-mix(in srgb, var(--companion) 20%, var(--paper));
+  --palette-glint: color-mix(in srgb, var(--companion) 29%, var(--paper));
+  --companion-ink: color-mix(in srgb, var(--companion) 32%, #1d1920);
+  --companion-wash: color-mix(in srgb, var(--companion) 21%, var(--paper));
+  --companion-chip: color-mix(in srgb, var(--companion) 35%, var(--paper));
+  --companion-line: color-mix(in srgb, var(--companion) 61%, var(--paper));
+  --sage: var(--control-ink);
+  --sage-soft: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  --terracotta: #84500e;
+  --terracotta-soft: #fff1d6;
+  --gold: #9b6414;
+  --warning-surface: #fffaf0;
+  --warning-line: #e6d4af;
+  --live-dot: #168353;
+  --shadow-color: #162842;
+  background: var(--chrome);
+  color: var(--text);
+}
+
+html[data-theme="electrify"] {
+  --accent: #215340;
+  --companion: #e4aa50;
+  --primary-highlight: #2c674f;
+  --chrome: #dce7dc;
+  --reading-surface: #fffcf6;
+  --ivory: #f7f0e3;
+  --paper: #fffdf7;
+  --text: #202f27;
+  --muted: #455c4e;
+}
+html[data-theme="fluent-blue"] {
+  --accent: #17559e;
+  --companion: #faab73;
+  --primary-highlight: #2465b1;
+  --chrome: #dee9f9;
+  --reading-surface: #fcfcff;
+  --ivory: #f0f5fd;
+  --paper: #fbfdff;
+  --text: #192a43;
+  --muted: #445c79;
+}
+html[data-theme="slate"] {
+  --accent: #394d62;
+  --companion: #e6a657;
+  --primary-highlight: #4e6377;
+  --chrome: #dce4eb;
+  --reading-surface: #fcfcfe;
+  --ivory: #f1f3f6;
+  --paper: #fdfefe;
+  --text: #202b36;
+  --muted: #4a5b6b;
+}
+html[data-theme="blueprint"] {
+  --accent: #156177;
+  --companion: #f19777;
+  --primary-highlight: #1e7085;
+  --chrome: #d9eaec;
+  --reading-surface: #fbfdfa;
+  --ivory: #f1f7f6;
+  --paper: #fefdf7;
+  --text: #18323c;
+  --muted: #425e65;
+}
+html[data-theme="redwood"] {
+  --accent: #77364f;
+  --companion: #91bd9c;
+  --primary-highlight: #914763;
+  --chrome: #ebdbe3;
+  --reading-surface: #fffaf8;
+  --ivory: #faf0ef;
+  --paper: #fffbf8;
+  --text: #422737;
+  --muted: #6b4d5e;
+}
+html[data-theme="alpine"] {
+  --accent: #34594c;
+  --companion: #b9a1e4;
+  --primary-highlight: #456c5a;
+  --chrome: #deebe3;
+  --reading-surface: #fbfdf9;
+  --ivory: #f2f7f3;
+  --paper: #fcfefb;
+  --text: #233731;
+  --muted: #496156;
+}
+html[data-theme="executive"] {
+  --accent: #43425e;
+  --companion: #e6bd6d;
+  --primary-highlight: #5e5875;
+  --chrome: #e5e2ed;
+  --reading-surface: #fdfbfe;
+  --ivory: #f5f3f7;
+  --paper: #fffefa;
+  --text: #27263a;
+  --muted: #535064;
+}
+html[data-theme="midnight"] {
+  --accent: #69463b;
+  --companion: #80b9a8;
+  --primary-highlight: #815744;
+  --chrome: #e6dad3;
+  --reading-surface: #fdfaf5;
+  --ivory: #f5ece3;
+  --paper: #fffbf5;
+  --text: #342925;
+  --muted: #62534b;
+}

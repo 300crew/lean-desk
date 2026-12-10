@@ -2,16 +2,6 @@ import { renderMarkdown } from "./markdown.js";
 import { renderLatex } from "./math.js";
 import { splitLocalCitationText } from "./citations.js";
 
-const settingsStyles = document.createElement("link");
-settingsStyles.rel = "stylesheet";
-settingsStyles.href = "/settings.css";
-document.head.append(settingsStyles);
-
-const contentStyles = document.createElement("link");
-contentStyles.rel = "stylesheet";
-contentStyles.href = "/content.css";
-document.head.append(contentStyles);
-
 const $ = (selector) => document.querySelector(selector);
 const state = {
   conversationId: null,
@@ -20,7 +10,6 @@ const state = {
   routeRequest: 0,
   config: null,
   modelStatus: null,
-  previewTheme: "electrify",
   editingMessageId: null,
   attachments: [],
   selectedNoteId: null,
@@ -52,6 +41,7 @@ sidebar.append(sidebarResizer);
 const sidebarToggle = document.createElement("button");
 sidebarToggle.type = "button";
 sidebarToggle.className = "sidebar-toggle";
+sidebarToggle.setAttribute("aria-controls", sidebar.id);
 sidebarToggle.title = "Collapse sidebar";
 sidebarToggle.setAttribute("aria-label", "Collapse sidebar");
 document.body.append(sidebarToggle);
@@ -61,6 +51,8 @@ function updateSidebarToggle() {
   sidebarToggle.textContent = collapsed ? "›" : "‹";
   sidebarToggle.title = collapsed ? "Open sidebar" : "Collapse sidebar";
   sidebarToggle.setAttribute("aria-label", sidebarToggle.title);
+  sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+  sidebar.inert = collapsed;
 }
 
 updateSidebarToggle();
@@ -98,32 +90,60 @@ webSearchControl.innerHTML = `
   <option value="on">Web · search this time</option>
   <option value="off">Web · stay offline</option>
 `;
-$("#model").after(webSearchControl);
 const deepReadControl = document.createElement("select");
 deepReadControl.id = "deep-read";
 deepReadControl.setAttribute("aria-label", "Deep Read");
-deepReadControl.title = "Use Firecrawl to read selected search-result pages";
+deepReadControl.title = "Read selected public search-result pages";
 deepReadControl.innerHTML = `
   <option value="auto">Deep Read · automatic</option>
   <option value="on">Deep Read · this time</option>
   <option value="off">Deep Read · snippets only</option>
 `;
-webSearchControl.after(deepReadControl);
-$(".privacy-note").innerHTML =
-  '<span class="shield-integration"><img src="/document-shield-icon.svg" alt=""><span><small>Local controls</small><strong>Lean Desk Privacy</strong></span></span><span id="privacy-ledger-status">Ready · the placeholder map stays on this device</span><button type="button" id="privacy-ledger-button" hidden>View privacy ledger</button>';
+for (const [label, select] of [["Web search", webSearchControl], ["Deep Read", deepReadControl]]) {
+  const field = document.createElement("label");
+  field.append(label, select);
+  $("#composer-web-controls").append(field);
+}
+
+const toolState = $("#tools-state");
+function showToolState() {
+  const web = webSearchControl.value;
+  const deep = deepReadControl.value;
+  const active = [];
+  if (web !== "off") {
+    active.push(web === "on" ? "Web on" : "Web auto");
+    if (deep !== "off") active.push(deep === "on" ? "Deep Read on" : "Deep Read auto");
+  }
+  if ($("#model").value === "frontier" && !$("#model-field").hidden) active.push("Frontier");
+  toolState.textContent = active.join(" · ");
+  toolState.hidden = !active.length;
+}
+
+const disclosures = [$("#workspace-settings"), $("#composer-tools")];
+document.addEventListener("click", (event) => {
+  for (const disclosure of disclosures) {
+    if (disclosure.open && !disclosure.contains(event.target)) disclosure.open = false;
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const disclosure = disclosures.find((item) => item.open && item.contains(event.target));
+  if (disclosure) {
+    disclosure.open = false;
+    disclosure.querySelector("summary").focus();
+  }
+});
+$("#workspace-settings .settings-menu-panel").addEventListener("click", (event) => {
+  if (event.target.closest("button")) $("#workspace-settings").open = false;
+});
 
 function showPrivacyLedgerStatus(ledger) {
   const count = Number(ledger?.protectedIdentities || 0);
-  $("#privacy-ledger-status").textContent = count
-    ? `Active · ${count} protected ${count === 1 ? "identity" : "identities"} remembered in this conversation`
-    : "Ready · conversation identities stay on this device";
-  const button = $("#privacy-ledger-button");
-  button.hidden = !count || !state.conversationId;
-  button.textContent = count
-    ? `View privacy ledger (${count})`
-    : "View privacy ledger";
   const headerButton = $("#header-privacy-ledger");
-  headerButton.hidden = !count || !state.conversationId;
+  headerButton.title = count
+    ? `Active · ${count} protected ${count === 1 ? "identity" : "identities"} remembered in this conversation`
+    : "The placeholder map stays on this device.";
+  headerButton.hidden = !state.conversationId;
   headerButton.textContent = count
     ? `Privacy ledger · ${count}`
     : "Privacy ledger";
@@ -146,18 +166,6 @@ deepReadSetting.innerHTML = `Default Deep Read
   </select>
   <small>Capable models receive deeply read pages. Tiny models receive one compact, locally selected Jina excerpt.</small>`;
 webSearchSetting.after(deepReadSetting);
-
-const localOutputsButton = [
-  ...document.querySelectorAll(".sidebar nav button"),
-].find((button) => button.textContent.trim() === "Local outputs");
-localOutputsButton.id = "notes-button";
-localOutputsButton.textContent = "Notes manager";
-
-const collectionsButton = document.createElement("button");
-collectionsButton.type = "button";
-collectionsButton.id = "collections-button";
-collectionsButton.textContent = "Collection manager";
-localOutputsButton.after(collectionsButton);
 
 const fileInput = document.createElement("input");
 fileInput.type = "file";
@@ -187,7 +195,7 @@ composerPinButton.className = "composer-pin";
 
 function applyComposerPin(pinned) {
   composer.classList.toggle("composer-unpinned", !pinned);
-  composerPinButton.textContent = pinned ? "⌖" : "⇣";
+  composerPinButton.textContent = pinned ? "Unpin composer" : "Pin composer";
   composerPinButton.title = pinned
     ? "Composer stays visible while you scroll"
     : "Composer scrolls with the conversation";
@@ -223,15 +231,15 @@ resourceButton.setAttribute(
   "aria-label",
   "Attach resources to this chat · 0 selected",
 );
-$(".composer-bar > div").prepend(resourceButton);
-$(".composer-bar > div").prepend(composerPinButton);
+$(".attach").after(resourceButton);
+$("#composer-options").append(composerPinButton);
 
 const contextMeter = document.createElement("div");
 contextMeter.id = "context-meter";
 contextMeter.className = "context-meter green";
 contextMeter.innerHTML =
   "<div><span></span></div><small><strong>Context ready</strong><span>Approximate token count</span></small>";
-$("#composer").before(contextMeter);
+$("#composer-options").prepend(contextMeter);
 
 const responseBelow = document.createElement("button");
 responseBelow.type = "button";
@@ -244,9 +252,9 @@ $("#composer").before(responseBelow);
 document.body.insertAdjacentHTML(
   "beforeend",
   `
-  <dialog id="notes-dialog" class="notes-dialog">
+  <dialog id="notes-dialog" class="notes-dialog" aria-labelledby="notes-title">
     <div class="notes-heading">
-      <div><p class="eyebrow">LOCAL NOTES</p><h2>Notes manager</h2></div>
+      <div><p class="eyebrow">Local notes</p><h2 id="notes-title">Notes manager</h2></div>
       <button type="button" id="close-notes" aria-label="Close notes">×</button>
     </div>
     <div class="notes-layout">
@@ -261,9 +269,9 @@ document.body.insertAdjacentHTML(
       </form>
     </div>
   </dialog>
-  <dialog id="resources-dialog" class="resources-dialog">
+  <dialog id="resources-dialog" class="resources-dialog" aria-labelledby="resources-title">
     <div class="notes-heading">
-      <div><p class="eyebrow">CHAT MEMORY</p><h2>Attach resources</h2><p>Choose only what this conversation should be allowed to use.</p></div>
+      <div><p class="eyebrow">Chat memory</p><h2 id="resources-title">Attach resources</h2><p>Choose only what this conversation should be allowed to use.</p></div>
       <button type="button" id="close-resources" aria-label="Close resources">×</button>
     </div>
     <div class="resource-body">
@@ -273,9 +281,9 @@ document.body.insertAdjacentHTML(
     </div>
     <div class="resource-dialog-actions"><span id="resource-status">Resources are retrieved locally.</span><button type="button" id="save-resources">Use selected resources</button></div>
   </dialog>
-  <dialog id="collections-dialog" class="notes-dialog collections-dialog">
+  <dialog id="collections-dialog" class="notes-dialog collections-dialog" aria-labelledby="collections-title">
     <div class="notes-heading">
-      <div><p class="eyebrow">LOCAL LIBRARY</p><h2>Collection manager</h2><p>Group notes and files into reusable context for your conversations.</p></div>
+      <div><p class="eyebrow">Local library</p><h2 id="collections-title">Collection manager</h2><p>Group notes and files into reusable context for your conversations.</p></div>
       <button type="button" id="close-collections" aria-label="Close collections">×</button>
     </div>
     <div class="collection-layout">
@@ -802,6 +810,9 @@ function compactTokenCount(tokens) {
 }
 
 function showContextUsage(usage) {
+  const composerTools = $("#composer-tools");
+  composerTools.dataset.context = ["red", "yellow"].includes(usage?.state) ? usage.state : "";
+  $("#context-pressure").hidden = !composerTools.dataset.context;
   if (!usage) {
     contextMeter.className = "context-meter green";
     contextMeter.querySelector("div span").style.width = "0%";
@@ -1064,7 +1075,7 @@ function resetRoute() {
   $("#route").className = "route route-empty";
   $("#route-title").textContent = "Automatic routing is ready";
   $("#route-detail").textContent =
-    "Your request will be matched to the leanest capable tool.";
+    "Your request will be matched to the lightest capable model or tool.";
   $("#route-state").textContent = "Local first";
   $(".route-icon").textContent = "↝";
 }
@@ -1178,18 +1189,17 @@ function renderDeviceStatus() {
     : "Ready · private AI workspace";
 }
 
-function updateBrandPresentation(theme) {
-  document.body.dataset.theme = theme;
+function updateBrandPresentation(appearance = "windows-11", theme = "electrify") {
+  document.body.dataset.appearance = appearance;
+  document.documentElement.dataset.theme = theme;
 }
 
 function applyExperience(config) {
   state.config = config;
-  const theme = config.theme || "electrify";
   const workspaceName = config.workspaceName || "Lean Desk";
-  updateBrandPresentation(theme, workspaceName);
+  updateBrandPresentation(config.appearance, config.theme);
   $("#welcome-description").textContent =
-    `Describe the outcome. ${workspaceName} chooses the lightest capable model and asks before sending a frontier chat. ` +
-    "More models and optional web tools are available in Connections.";
+    `${workspaceName} picks the lightest model or tool that can help and asks before sending your chat to a frontier provider.`;
   document.documentElement.style.setProperty(
     "--workspace-name",
     JSON.stringify(workspaceName),
@@ -1197,20 +1207,15 @@ function applyExperience(config) {
   document.title = `${workspaceName} — Private Workspace`;
   $("#web-search").value = config.webSearchMode || "off";
   $("#deep-read").value = config.deepReadMode || "off";
-  const labels = {
-    superuser: "Super User",
-    "frontier-user": "Automatic · Frontier available",
-    "local-user": "Automatic · No frontier chat",
-  };
-  $("#profile-badge").textContent =
-    labels[config.experienceMode] || labels.superuser;
   const automatic = config.experienceMode !== "superuser";
   $("#model").hidden = automatic;
+  $("#model-field").hidden = automatic;
   $("#automatic-note").hidden = !automatic;
   $("#automatic-note").textContent =
     config.experienceMode === "local-user"
       ? "Automatic · frontier chat disabled"
       : "Automatic · frontier available with approval";
+  showToolState();
   renderDeviceStatus();
 }
 
@@ -1372,7 +1377,7 @@ function newConversation() {
   updateResourceButton();
   showContextUsage(null);
   showPrivacyLedgerStatus(null);
-  $("#conversation-title").textContent = "New task";
+  $("#conversation-title").textContent = "New chat";
   $("#messages").innerHTML = "";
   $("#welcome").hidden = false;
   $("#starters").hidden = false;
@@ -1399,6 +1404,7 @@ function renderPrivacyReceipts(receipts, selectedReceiptId = null) {
             `<div class="privacy-receipt-heading"><span>✓ Known values checked</span><time>${escapeText(new Date(receipt.createdAt).toLocaleString())}</time></div>` +
             `<strong>${escapeText(receipt.providerLabel)} · ${escapeText(receipt.model)}</strong>` +
             `<div class="privacy-receipt-checks"><span><b>${receipt.protectedValuesRemaining}</b> known protected values remained</span><span><b>${receipt.outboundPlaceholders}</b> protected placeholders sent</span><span><b>${receipt.historyMessages}</b> prior messages scanned</span><span><b>${receipt.ledgerEntries}</b> ledger entries checked</span></div>` +
+            (receipt.allowedValues || receipt.summarizedMessages ? `<p>${receipt.allowedValues ? `${Number(receipt.allowedValues)} values intentionally left visible. ` : ""}${receipt.summarizedMessages ? `${Number(receipt.summarizedMessages)} older messages condensed locally.` : ""}</p>` : "") +
             `<details><summary>Verification fingerprints</summary><dl>` +
             `<dt>Outbound conversation and request text</dt><dd>${receiptHash(receipt.outboundSha256)}</dd>` +
             `<dt>Protected history</dt><dd>${receiptHash(receipt.historySha256)}</dd>` +
@@ -1411,16 +1417,67 @@ function renderPrivacyReceipts(receipts, selectedReceiptId = null) {
     : "<p>No receipts were captured for earlier calls. New external calls will appear here.</p>";
 }
 
-async function openPrivacyLedger(selectedReceiptId = null) {
+let ledgerEditor;
+const ledgerValueKey = value => String(value).trim().toLowerCase();
+
+function renderLedgerRules() {
+  const container = $("#ledger-rule-list");
+  container.replaceChildren();
+  for (const rule of ledgerEditor.rules) {
+    const row = document.createElement("div");
+    row.className = "ledger-rule-row";
+    const description = document.createElement("span");
+    description.textContent = `${rule.action === "protect" ? "Protect" : "Allow"} · ${rule.value}`;
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => fillLedgerRule(rule.value, rule.type, rule.action));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove rule";
+    remove.addEventListener("click", () => {
+      ledgerEditor.rules = ledgerEditor.rules.filter(item => item !== rule);
+      $("#ledger-confirm-allow").checked = false;
+      renderLedgerRules();
+      $("#ledger-rule-status").textContent = "Rule removed from this edit. Save to apply it.";
+    });
+    row.append(description, edit, remove);
+    container.append(row);
+  }
+  const newException = ledgerEditor.rules.some(rule => rule.action === "allow" && !ledgerEditor.initialAllowed.has(ledgerValueKey(rule.value)));
+  $("#ledger-allow-warning").hidden = !newException;
+  if (!newException) $("#ledger-confirm-allow").checked = false;
+}
+
+function fillLedgerRule(value = "", type = "CONFIDENTIAL", action = "protect") {
+  $("#ledger-rule-value").value = value;
+  $("#ledger-rule-type").value = type;
+  $("#ledger-rule-action").value = action;
+  $("#ledger-rule-value").focus();
+}
+
+async function openPrivacyLedger(selectedReceiptId = null, saved = false) {
   if (!state.conversationId) return;
-  const button = $("#privacy-ledger-button");
   const headerButton = $("#header-privacy-ledger");
-  button.disabled = true;
   headerButton.disabled = true;
   try {
-    const { summary, entries, receipts = [] } = await api(
-      `/api/conversations/${state.conversationId}/privacy-ledger`,
+    const conversationId = state.conversationId;
+    const { summary, entries, receipts = [], policy, revision, privacyTypes, templates } = await api(
+      `/api/conversations/${conversationId}/privacy-ledger`,
     );
+    if (state.conversationId !== conversationId) return;
+    ledgerEditor = { conversationId, revision, entries, rules: [...policy.rules],
+      initialAllowed: new Set(policy.rules.filter(rule => rule.action === "allow").map(rule => ledgerValueKey(rule.value))) };
+    $("#ledger-template").replaceChildren(...templates.map(({ id, name }) => new Option(name, id)));
+    $("#ledger-template").value = policy.templateId;
+    $("#ledger-rule-type").replaceChildren(...Object.entries(privacyTypes).map(([id, name]) => new Option(name, id)));
+    $("#ledger-rule-type").value = "CONFIDENTIAL";
+    $("#ledger-rule-action").value = "protect";
+    $("#ledger-rule-value").value = "";
+    $("#ledger-template-name").value = "";
+    $("#ledger-confirm-allow").checked = false;
+    $("#ledger-rule-status").textContent = saved ? "Saved for future turns. Earlier receipts are unchanged." : "";
+    renderLedgerRules();
     $("#privacy-ledger-summary").innerHTML =
       `<strong>${summary.protectedIdentities}</strong>` +
       `<span>protected ${summary.protectedIdentities === 1 ? "identity" : "identities"}</span>` +
@@ -1428,35 +1485,110 @@ async function openPrivacyLedger(selectedReceiptId = null) {
     $("#privacy-ledger-list").innerHTML = entries.length
       ? entries
           .map(
-            (entry) =>
+            (entry, index) =>
               `<article><code>${escapeText(entry.token)}</code>` +
               `<div><strong>${escapeText(entry.value)}</strong>` +
-              `<small>${escapeText(entry.label)}</small></div></article>`,
+              `<small>${escapeText(entry.label)}</small><button type="button" data-ledger-entry="${index}">Set future rule</button></div></article>`,
           )
           .join("")
       : "<p>No protected identities are stored for this conversation.</p>";
     renderPrivacyReceipts(receipts, selectedReceiptId);
     const dialog = $("#privacy-ledger-dialog");
-    dialog.showModal();
-    dialog.focus({ preventScroll: true });
+    if (!dialog.open) { dialog.showModal(); dialog.focus({ preventScroll: true }); }
     requestAnimationFrame(() => {
       const selected = selectedReceiptId
         ? document.getElementById(`privacy-receipt-${selectedReceiptId}`)
         : null;
       if (selected) selected.scrollIntoView({ block: "center" });
-      else dialog.scrollTop = 0;
+      else if (!saved) {
+        dialog.scrollTop = 0;
+        dialog.querySelector(".privacy-ledger-body").scrollTop = 0;
+      }
     });
   } catch (error) {
     window.alert(error.message);
   } finally {
-    button.disabled = false;
     headerButton.disabled = false;
   }
 }
 
-$("#privacy-ledger-button").addEventListener("click", () =>
-  openPrivacyLedger(),
-);
+$("#privacy-ledger-list").addEventListener("click", event => {
+  const button = event.target.closest("[data-ledger-entry]");
+  const entry = button && ledgerEditor?.entries[Number(button.dataset.ledgerEntry)];
+  if (!entry) return;
+  const existing = ledgerEditor.rules.find(rule => ledgerValueKey(rule.value) === ledgerValueKey(entry.value));
+  fillLedgerRule(entry.value, existing?.type || entry.type, existing?.action || "protect");
+});
+$("#ledger-stage-rule").addEventListener("click", () => {
+  if (!ledgerEditor) return;
+  const value = $("#ledger-rule-value").value.trim();
+  if (value.length < 2) { $("#ledger-rule-status").textContent = "Enter at least two characters of exact text."; return; }
+  ledgerEditor.rules = [...ledgerEditor.rules.filter(rule => ledgerValueKey(rule.value) !== ledgerValueKey(value)),
+    { value, type: $("#ledger-rule-type").value, action: $("#ledger-rule-action").value }];
+  $("#ledger-rule-value").value = "";
+  $("#ledger-confirm-allow").checked = false;
+  renderLedgerRules();
+  $("#ledger-rule-status").textContent = "Rule staged. Save to apply it to future turns.";
+});
+$("#ledger-rule-value").addEventListener("keydown", event => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  $("#ledger-stage-rule").click();
+});
+$("#ledger-save-rules").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const editor = ledgerEditor;
+  if (!editor) return;
+  if ($("#ledger-rule-value").value.trim()) {
+    $("#ledger-rule-status").textContent = "Add or update the draft rule first, then save your changes.";
+    return;
+  }
+  button.disabled = true;
+  try {
+    await api(`/api/conversations/${editor.conversationId}/privacy-ledger`, {
+      method: "PATCH", body: JSON.stringify({ revision: editor.revision, rules: editor.rules,
+        templateId: $("#ledger-template").value, confirmAllow: $("#ledger-confirm-allow").checked }),
+    });
+    if (ledgerEditor === editor) await openPrivacyLedger(null, true);
+  } catch (error) { $("#ledger-rule-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("#ledger-copy-template").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const editor = ledgerEditor;
+  if (!editor) return;
+  const name = $("#ledger-template-name").value.trim();
+  if (!name) { $("#ledger-rule-status").textContent = "Enter a name for the new template."; return; }
+  if ($("#ledger-rule-value").value.trim()) {
+    $("#ledger-rule-status").textContent = "Add or update the draft rule first to include it in the template.";
+    return;
+  }
+  const templateId = $("#ledger-template").value;
+  const protect = editor.rules.filter(rule => rule.action === "protect");
+  button.disabled = true;
+  try {
+    const { templates } = await api("/api/privacy/templates");
+    const base = templates.find(item => item.id === templateId);
+    if (!base) throw new Error("The selected masking template is no longer available.");
+    const newValues = new Set(protect.map(rule => ledgerValueKey(rule.value)));
+    const rules = [...base.rules.filter(rule => rule.kind !== "literal" || !newValues.has(ledgerValueKey(rule.value))),
+      ...protect.map(({ value, type }) => ({ kind: "literal", value, type, required: true }))];
+    const { template } = await api("/api/privacy/templates", { method: "POST", body: JSON.stringify({ name, profile: base.profile, rules }) });
+    if (ledgerEditor !== editor) return;
+    $("#ledger-template").add(new Option(template.name, template.id));
+    $("#ledger-template-name").value = "";
+    $("#ledger-rule-status").textContent = "Template saved. The current conversation was not changed.";
+  } catch (error) { $("#ledger-rule-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("#privacy-ledger-dialog").addEventListener("close", () => {
+  ledgerEditor = null;
+  $("#privacy-ledger-list").replaceChildren();
+  $("#ledger-rule-list").replaceChildren();
+  $("#ledger-rule-value").value = "";
+  $("#ledger-template-name").value = "";
+});
+
 $("#header-privacy-ledger").addEventListener("click", () =>
   openPrivacyLedger(),
 );
@@ -1497,11 +1629,19 @@ async function openNotes() {
   $("#notes-dialog").showModal();
 }
 
+function setComposerAction(action) {
+  const button = $(".send");
+  const label = { send: "Send", rerun: "Rerun", working: "Working…" }[action];
+  button.dataset.action = action;
+  button.querySelector(".send-label").textContent = label;
+  button.title = label;
+}
+
 function cancelEdit() {
   state.editingMessageId = null;
   $("#composer").classList.remove("editing");
   $("#cancel-edit").hidden = true;
-  $(".send").textContent = "Run ↑";
+  setComposerAction("send");
 }
 
 async function copyText(text, button) {
@@ -1686,8 +1826,8 @@ function showModelBehavior(model) {
 async function openSettings() {
   const { config, secrets, application } = await api("/api/config");
   applyExperience(config);
-  state.previewTheme = config.theme || "electrify";
   $("#setting-experience").value = config.experienceMode;
+  $("#setting-appearance").value = config.appearance || "windows-11";
   $("#setting-theme").value = config.theme;
   $("#setting-workspace-name").value =
     config.workspaceName || "Lean Desk";
@@ -1705,9 +1845,7 @@ async function openSettings() {
   );
   $("#setting-frontier").value = config.frontierPolicy;
   $("#setting-web-search").value = config.webSearchMode || "auto";
-  $("#web-search").value = config.webSearchMode || "auto";
   $("#setting-deep-read").value = config.deepReadMode || "auto";
-  $("#deep-read").value = config.deepReadMode || "auto";
   $("#setting-retention").value = String(config.retentionDays);
   $("#setting-context-window").value = String(
     config.defaultContextTokens || 32768,
@@ -1829,7 +1967,8 @@ function removeEditedConversationTail(messageId) {
 
 function renderPrivacyReview(review) {
   $("#shield-risk").textContent = review.riskScore || 0;
-  $("#shield-profile").value = review.profile || "strict";
+  $("#shield-template").replaceChildren(...review.templates.map(({ id, name }) => new Option(name, id)));
+  $("#shield-template").value = review.template.id;
   $("#shield-source").value = review.sourceText || "";
   $("#paint-value").value = "";
   const typeOptions = Object.entries(review.privacyTypes || {})
@@ -1839,7 +1978,6 @@ function renderPrivacyReview(review) {
     )
     .join("");
   $("#paint-type").innerHTML = typeOptions;
-  const active = review.occurrences.filter((item) => item.active !== false);
   const ledger = review.ledger || {};
   const reviewedAttachments = review.attachments || [];
   const attachmentPanel = $("#shield-attachments");
@@ -1854,25 +1992,33 @@ function renderPrivacyReview(review) {
         )
         .join("")}`
     : "";
-  $("#finding-count").textContent = `${active.length} protected across the request`;
+  $("#finding-count").textContent = `${ledger.newValues || 0} new · ${ledger.reusedValues || 0} reused`;
   const count = review.outbound.historyMessages;
   $("#shield-history-count").textContent = count
-    ? `${count} earlier ${count === 1 ? "message" : "messages"} included`
+    ? review.outbound.summarizedMessages ? `${review.outbound.summarizedMessages} older messages condensed` : `${count} earlier ${count === 1 ? "message" : "messages"} included`
     : "Current request only";
-  $("#shield-ledger").innerHTML = ledger.followUp
-    ? `<b>Conversation Shield is active</b><span>${Number(ledger.protectedIdentities || 0).toLocaleString()} approved identities remembered locally · ${Number(ledger.rememberedInRequest || 0).toLocaleString()} reused here · ${Number(ledger.newFindings || 0).toLocaleString()} new ${Number(ledger.newFindings || 0) === 1 ? "finding" : "findings"} to review</span>`
-    : `<b>Starting a protected conversation</b><span>Approved identities will be encrypted locally and reused consistently in follow-ups.</span>`;
-  $("#findings").innerHTML = review.occurrences.length
-    ? review.occurrences
-        .map(
-          (item) => `<label class="finding-item${item.active === false ? " inactive" : ""}${item.remembered ? " remembered" : ""}">
-            <input type="checkbox" data-finding-id="${item.id}" ${item.active === false ? "" : "checked"} ${item.source === "hostname-rule" ? "disabled" : ""}>
-            <span><select data-finding-type="${item.id}" aria-label="Placeholder type for ${escapeText(item.value)}" ${item.source === "hostname-rule" ? "disabled" : ""}>${typeOptions}</select><code>${escapeText(item.value)}</code><small>${item.source === "hostname-rule" ? "Required workspace hostname mask" : item.remembered ? "Remembered in this conversation" : `${Math.round(item.confidence * 100)}% · ${escapeText(item.source)}`}</small></span>
-            <b>${escapeText(item.replacement)}</b>
-          </label>`,
-        )
-        .join("")
-    : '<div class="shield-clear"><b>✓</b><span>No recognized sensitive values<small>This is not a guarantee; review the outbound text.</small></span></div>';
+  $("#shield-ledger").textContent = `${ledger.reusedValues || 0} previous masks reused · ${ledger.newValues || 0} newly protected · ${ledger.allowedValues || 0} left visible`;
+  const groups = new Map();
+  for (const item of review.occurrences) {
+    const key = reviewFindingKey(item);
+    if (groups.has(key)) groups.get(key).count += 1;
+    else groups.set(key, { ...item, count: 1 });
+  }
+  const grouped = [...groups.values()];
+  const renderFinding = item => {
+    const locked = item.required || item.remembered || item.allowed;
+    const note = item.required ? "Required rule" : item.allowed ? "Allowed by a conversation rule" : item.unchanged ? "Known placeholder" : "Review for this send";
+    return `<label class="finding-item${item.active === false ? " inactive" : ""}">
+      <input type="checkbox" aria-label="Protect finding" data-finding-id="${item.id}" ${item.active === false ? "" : "checked"} ${locked ? "disabled" : ""}>
+      <span><select data-finding-type="${item.id}" aria-label="Placeholder type" ${locked ? "disabled" : ""}>${typeOptions}</select><code>${escapeText(item.value)}</code><small>${note} · ${item.count} occurrence${item.count === 1 ? "" : "s"}</small></span>
+      <b>${item.active === false ? "Visible" : escapeText(item.replacement)}</b></label>`;
+  };
+  const changes = grouped.filter(item => !item.unchanged);
+  const reused = grouped.filter(item => item.unchanged);
+  $("#findings").innerHTML = (changes.length ? changes.map(renderFinding).join("") :
+    '<div class="shield-clear"><b>✓</b><span>No new findings detected<small>Check the current request; the detector can miss sensitive text.</small></span></div>') +
+    (reused.length ? `<details><summary>${reused.length} reused mask${reused.length === 1 ? "" : "s"}</summary>${reused.map(renderFinding).join("")}</details>` : "");
+  $("#sanitized-request").textContent = review.outbound.request;
   $("#sanitized").textContent = review.outbound.text;
   $("#sanitized").scrollTop = 0;
   $("#shield-system").textContent = review.outbound.system;
@@ -1897,7 +2043,7 @@ function updateApprovalControls() {
   const pending = state.pendingApproval;
   const reviewing = Boolean(pending?.updating || pending?.sending);
   const choosing = Boolean(pending?.polling || reviewing);
-  for (const selector of ["#shield-profile", "#paint-type", "#paint-value", "#paint-selection"])
+  for (const selector of ["#shield-template", "#paint-type", "#paint-value", "#paint-selection"])
     $(selector).disabled = reviewing;
   $("#findings").inert = reviewing;
   for (const selector of ["#frontier-provider", "#frontier-model", "#refresh-frontier"])
@@ -1955,6 +2101,7 @@ async function refreshFrontierCatalog() {
 
 async function showApproval(result) {
   state.pendingApproval = result;
+  $("#full-frontier-preview").open = false;
   renderPrivacyReview(result.privacy);
   $("#confirm-send").checked = false;
   $("#approval-dialog").showModal();
@@ -1965,9 +2112,10 @@ $("#composer").addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = $("#message").value.trim();
   if (!message) return;
+  $("#composer-tools").open = false;
   const button = $(".send");
   button.disabled = true;
-  button.textContent = "Working…";
+  setComposerAction("working");
   state.generating = true;
   state.followResponse = isNearPageBottom();
   let provisionalUser = null;
@@ -2043,6 +2191,7 @@ $("#composer").addEventListener("submit", async (event) => {
         result.assistantMessageId,
       );
       state.conversationId = result.conversationId;
+      $("#header-privacy-ledger").hidden = !state.conversationId;
       state.resourceBindings =
         result.resourceBindings || state.resourceBindings;
       updateResourceButton();
@@ -2064,7 +2213,7 @@ $("#composer").addEventListener("submit", async (event) => {
     state.generating = false;
     responseBelow.hidden = true;
     button.disabled = false;
-    button.textContent = state.editingMessageId ? "Rerun ↑" : "Run ↑";
+    setComposerAction(state.editingMessageId ? "rerun" : "send");
   }
 });
 
@@ -2104,7 +2253,7 @@ $("#messages").addEventListener("click", async (event) => {
     renderAttachmentTray();
     $("#composer").classList.add("editing");
     $("#cancel-edit").hidden = false;
-    $(".send").textContent = "Rerun ↑";
+    setComposerAction("rerun");
     $("#message").focus();
     $("#message").setSelectionRange(
       $("#message").value.length,
@@ -2134,6 +2283,7 @@ $("#settings-form").addEventListener("submit", async (event) => {
     saveVisibleModelBehavior();
     const config = {
       experienceMode: $("#setting-experience").value,
+      appearance: $("#setting-appearance").value,
       theme: $("#setting-theme").value,
       workspaceName: $("#setting-workspace-name").value.trim(),
       modelSlots: {
@@ -2176,7 +2326,6 @@ $("#settings-form").addEventListener("submit", async (event) => {
       body: JSON.stringify(config),
     });
     applyExperience(result.config);
-    state.previewTheme = result.config.theme || "electrify";
     $("#save-status").textContent = "Configuration saved locally.";
     await refreshModels();
     setTimeout(() => $("#settings-dialog").close(), 500);
@@ -2418,15 +2567,22 @@ $("#frontier-provider").addEventListener("change", () => {
 $("#frontier-model").addEventListener("change", clearApproval);
 $("#confirm-send").addEventListener("change", updateApprovalControls);
 $("#refresh-frontier").addEventListener("click", pollApprovalModels);
+function reviewFindingKey(item) {
+  return `${item.type}\0${ledgerValueKey(item.value)}\0${item.required || item.remembered || item.allowed ? "locked" : "editable"}\0${item.active !== false}`;
+}
+
 function privacyOverrides(changedId = null, changes = {}) {
+  const items = state.pendingApproval.privacy.occurrences;
+  const changed = items.find(item => item.id === changedId);
+  const group = changed ? reviewFindingKey(changed) : null;
   return state.pendingApproval.privacy.occurrences.map((item) => ({
     id: item.id,
     active:
-      item.id === changedId && Object.hasOwn(changes, "active")
+      group && reviewFindingKey(item) === group && Object.hasOwn(changes, "active")
         ? changes.active
         : item.active !== false,
     type:
-      item.id === changedId && changes.type ? changes.type : item.type,
+      group && reviewFindingKey(item) === group && changes.type ? changes.type : item.type,
   }));
 }
 
@@ -2459,11 +2615,10 @@ async function updatePrivacyReview(payload) {
   }
 }
 
-$("#shield-profile").addEventListener("change", async () => {
+$("#shield-template").addEventListener("change", async () => {
   if (!state.pendingApproval) return;
   await updatePrivacyReview({
-    profile: $("#shield-profile").value,
-    overrides: privacyOverrides(),
+    templateId: $("#shield-template").value,
     manualFindings: state.pendingApproval.privacy.manualFindings,
   });
 });
@@ -2519,6 +2674,7 @@ $("#shield-source").addEventListener("select", (event) => {
 $("#keep-local").addEventListener("click", () => {
   $("#approval-dialog").close();
   $("#model").value = "auto";
+  showToolState();
   previewRoute();
 });
 $("#edit-protected-request").addEventListener("click", () => {
@@ -2591,28 +2747,24 @@ $("#message").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey))
     $("#composer").requestSubmit();
 });
-$("#model").addEventListener("change", previewRoute);
-$("#web-search").addEventListener("change", previewRoute);
-$("#setting-theme").addEventListener("change", (event) => {
-  updateBrandPresentation(
-    event.target.value,
-    $("#setting-workspace-name").value.trim() || "Lean Desk",
-  );
-});
+for (const control of [$("#model"), webSearchControl, deepReadControl]) {
+  control.addEventListener("change", () => {
+    showToolState();
+    previewRoute();
+  });
+}
+function previewAppearance() {
+  updateBrandPresentation($("#setting-appearance").value, $("#setting-theme").value);
+}
+$("#setting-appearance").addEventListener("change", previewAppearance);
+$("#setting-theme").addEventListener("change", previewAppearance);
 $("#settings-dialog").addEventListener("close", () => {
-  updateBrandPresentation(
-    state.previewTheme,
-    state.config?.workspaceName || "Lean Desk",
-  );
+  updateBrandPresentation(state.config?.appearance, state.config?.theme);
 });
 $('#settings-dialog button[value="cancel"]').addEventListener(
   "click",
   (event) => {
     event.preventDefault();
-    updateBrandPresentation(
-      state.previewTheme,
-      state.config?.workspaceName || "Lean Desk",
-    );
     $("#settings-dialog").close();
   },
 );
@@ -2641,18 +2793,20 @@ $("#settings-refresh-frontier").addEventListener("click", () =>
   }),
 );
 $("#starters").addEventListener("click", (event) => {
-  if (event.target.tagName !== "BUTTON") return;
+  const starter = event.target.closest("[data-starter]")?.dataset.starter;
+  if (!starter) return;
   const prompts = {
-    "Summarize a document":
+    summarize:
       "Summarize the attached document and identify its important decisions.",
-    "Anonymize sensitive data":
+    mask:
       "Anonymize sensitive data in this text: Mary Johnson can be reached at mary@example.com.",
-    "Edit an image":
-      "Edit this image to remove the background while preserving the original.",
+    draft:
+      "Draft a short, professional email about ",
   };
-  $("#message").value = prompts[event.target.textContent];
+  $("#message").value = prompts[starter];
   updateComposerRows();
   $("#message").focus();
+  $("#message").setSelectionRange($("#message").value.length, $("#message").value.length);
   previewRoute();
 });
 

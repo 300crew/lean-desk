@@ -15,10 +15,11 @@ const help = `Lean Desk CLI
   lean-desk setup [--lm-studio URL] [--ollama URL] [--tunnel URL] [--mode auto|direct|cloudflare]
   lean-desk setup --set-key VARIABLE | --clear-key VARIABLE
   lean-desk mask list | add HOST [--subdomains] | remove HOST
-  lean-desk scan [--file FILE | text | stdin]
+  lean-desk templates
+  lean-desk scan [--template ID] [--file FILE | text | stdin]
   lean-desk models [--external]
   lean-desk chat [text | --file FILE | stdin] [--model MODEL] [--conversation UUID] [--web] [--deep-read]
-  lean-desk chat ... --provider ID --model MODEL [--preview] [--protect TEXT]
+  lean-desk chat ... --provider ID --model MODEL [--preview] [--protect TEXT] [--template ID]
   lean-desk receipts UUID
 
 Options: --data-dir DIRECTORY (or LEAN_DESK_DATA_DIR), --help.
@@ -27,7 +28,7 @@ Use --preview for a no-send run. Provider keys are entered in a hidden terminal 
 
 const options = {
   "data-dir": { type: "string" }, file: { type: "string" }, model: { type: "string" },
-  provider: { type: "string" }, conversation: { type: "string" },
+  provider: { type: "string" }, conversation: { type: "string" }, template: { type: "string" },
   "lm-studio": { type: "string" }, ollama: { type: "string" }, tunnel: { type: "string" }, mode: { type: "string" },
   "set-key": { type: "string" }, "clear-key": { type: "string" },
   protect: { type: "string", multiple: true },
@@ -119,9 +120,10 @@ async function main() {
     return json((await call("/api/privacy/hostnames", "PUT", { rules: next })).rules);
   }
   if (command === "scan") {
-    const { sanitized } = await call("/api/privacy/scan", "POST", { text: await inputText(flags.file, args) });
+    const { sanitized } = await call("/api/privacy/scan", "POST", { text: await inputText(flags.file, args), templateId: flags.template });
     return console.log(safeOutput(sanitized));
   }
+  if (command === "templates") return json((await call("/api/privacy/templates")).templates.map(({ id, name, profile, builtin }) => ({ id, name, profile, builtin })));
   if (command === "models") return json(await call(flags.external ? "/api/frontier/models" : "/api/models"));
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   if (command === "receipts") {
@@ -140,6 +142,7 @@ async function main() {
   const message = await inputText(flags.file, args);
   const result = await call("/api/chat", "POST", {
     message, model: flags.provider || flags.preview ? "frontier" : flags.model || "auto", conversationId: flags.conversation,
+    templateId: flags.template,
     webSearchMode: flags.web || flags["deep-read"] ? "on" : "off", deepReadMode: flags["deep-read"] ? "on" : "off",
   });
   if (!result.approvalRequired) {
@@ -154,7 +157,7 @@ async function main() {
       manualFindings: flags.protect.map(value => ({ type: "CONFIDENTIAL", value })),
     }));
   }
-  console.log(safeOutput(`SYSTEM INSTRUCTIONS\n${review.outbound.system}\n\nMODEL INPUT (${review.outbound.historyMessages} prior messages)\n${review.outbound.text}`));
+  console.log(safeOutput(`MASKING: ${review.ledger.newValues} new, ${review.ledger.reusedValues} reused, ${review.ledger.allowedValues} left visible\n\nSYSTEM INSTRUCTIONS\n${review.outbound.system}\n\nMODEL INPUT (${review.outbound.historyMessages} prior messages, ${review.outbound.summarizedMessages} condensed)\n${review.outbound.text}`));
   if (review.outbound.blocked) throw new Error("Send blocked: a known protected value remains in the preview.");
   if (flags.preview || !flags.provider || !stdin.isTTY || !stdout.isTTY) {
     console.error("Preview only. Nothing was sent to a frontier model.");

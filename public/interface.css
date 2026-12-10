@@ -1,0 +1,300 @@
+/* One shared type scale, density, and dialog layout across the desktop styles. */
+body[data-appearance] {
+  --ui-caption: .8125rem;
+  --ui-text: .875rem;
+  --ui-reading: .9375rem;
+  --ui-subtitle: 1.0625rem;
+  --ui-dialog-title: 1.3125rem;
+  --ui-weight: 600;
+  --ui-control: 2.25rem;
+  --ui-dialog-pad: clamp(.875rem, 2.4vw, 1.5rem);
+  --ui-dialog-limit: calc(100dvh - 2rem);
+  font: var(--ui-text)/1.5 var(--desktop-font);
+}
+
+body[data-appearance] :is(button, input, select, textarea, label, summary) { font-family: var(--desktop-font); }
+body[data-appearance] :is(.sidebar nav button, .history-row .history-open, .new-button, .starters button) {
+  font-size: var(--ui-text);
+  line-height: 1.35;
+  min-block-size: var(--ui-control);
+}
+body[data-appearance] :is(.sidebar .recent-label, .brand small, .device small, .device strong, .route small,
+  .context-meter small, .message small, .model-slot-note, .resource-button, .composer-pin,
+  .header-actions .profile-badge, .header-actions .private-badge, .header-actions button, .history-current-label),
+body[data-appearance] .app-shell > main > header small {
+  font-size: var(--ui-caption);
+}
+body[data-appearance] .header-actions button { min-block-size: var(--ui-control); }
+body[data-appearance] :is(.route-state, .welcome .eyebrow), body[data-appearance] .message::before {
+  font-size: var(--ui-caption);
+  font-weight: var(--ui-weight);
+  letter-spacing: 0;
+  text-transform: none;
+}
+body[data-appearance] .welcome .eyebrow { text-transform: uppercase; letter-spacing: .045em; }
+body[data-appearance] :is(.ladder span, .ladder b) { font-size: var(--ui-caption); }
+body[data-appearance] .ladder b { width: 1.25rem; height: 1.25rem; }
+body[data-appearance] .message { font-size: var(--ui-reading); overflow-wrap: anywhere; }
+body[data-appearance] .message.assistant { padding-inline-end: 2.75rem; }
+body[data-appearance] .message-content pre { overflow-wrap: normal; }
+body[data-appearance] :is(.message-content h3, .message-content h4) {
+  font: var(--ui-weight) var(--ui-subtitle)/1.4 var(--desktop-font);
+}
+body[data-appearance] :is(.message-content h5, .message-content h6) {
+  font: var(--ui-weight) var(--ui-reading)/1.45 var(--desktop-font);
+}
+body[data-appearance] :is(.message-actions [data-toggle-protected],
+  .shield-return-banner, .shield-return-banner strong, .shield-return-banner button,
+  .local-source-heading, .local-source-heading > span, .local-source-card small, .inline-local-citation,
+  .attachment-chip small, .attachment-chip button, .attachment-chip, .frontier-warning,
+  .message-attachments span, .code-toolbar, .code-toolbar button, .source-list :is(strong,a),
+  .local-source-toggle :is(strong,span), .local-source-heading :is(strong,span), .local-citation-label :is(strong,small),
+  .local-citation-indicator, .local-citation-preview :is(strong,p), .inline-citation-preview,
+  .response-below, .cancel-edit),
+body[data-appearance] .message-actions button::after { font: inherit; font-size: var(--ui-caption); }
+body[data-appearance] .inline-local-citation > button {
+  width: 1.375rem; height: 1.375rem;
+  font: var(--ui-weight) var(--ui-caption)/1 var(--desktop-font);
+}
+body[data-appearance] .message-content table { font-size: var(--ui-text); }
+body[data-appearance] .message-content th { font-size: var(--ui-caption); text-transform: none; letter-spacing: 0; }
+body[data-appearance] .message-actions button { min-block-size: 2rem; min-inline-size: 2rem; }
+body[data-appearance] .shield-return-banner { flex-wrap: wrap; }
+
+body[data-appearance] .composer textarea { font-size: var(--ui-reading); }
+body[data-appearance] .composer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  overflow: visible;
+}
+body[data-appearance] .composer-bar > select {
+  flex: 1 1 8.5rem;
+  min-inline-size: min(8rem, 100%);
+  max-inline-size: 100%;
+  inline-size: auto;
+  min-block-size: var(--ui-control);
+  font-size: var(--ui-caption);
+  padding: 6px 9px;
+}
+body[data-appearance] .composer-bar > div { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; max-inline-size: 100%; margin-inline-start: auto; }
+body[data-appearance] .composer-bar > div button { min-block-size: var(--ui-control); }
+body[data-appearance] .composer-bar .send { font-size: var(--ui-text); }
+
+/* Layout skeleton: fixed heading and actions around one bounded scroll region. */
+body[data-appearance] dialog {
+  color: var(--text);
+  font: var(--ui-text)/1.5 var(--desktop-font);
+  max-block-size: var(--ui-dialog-limit);
+  max-inline-size: calc(100% - 1.5rem);
+  overflow: hidden;
+}
+body[data-appearance] :is(#settings-dialog, #approval-dialog) { width: min(64rem, calc(100% - 2rem)); max-height: var(--ui-dialog-limit); }
+body[data-appearance] #privacy-ledger-dialog { width: min(53rem, calc(100% - 2rem)); max-height: var(--ui-dialog-limit); }
+body[data-appearance] .setup-dialog { width: min(51rem, calc(100% - 2rem)); }
+body[data-appearance] #hostname-dialog { width: min(45rem, calc(100% - 2rem)); }
+body[data-appearance] :is(#settings-dialog, #approval-dialog, #privacy-ledger-dialog) .dialog-card,
+body[data-appearance] .setup-dialog > form,
+body[data-appearance] #resources-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-block-size: calc(var(--ui-dialog-limit) - 2px);
+  overflow: hidden;
+  padding: 0;
+}
+body[data-appearance] :is(#notes-dialog, #collections-dialog)[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+body[data-appearance] dialog :is(.dialog-body, .privacy-ledger-body, .setup-scroll, .resource-body, .notes-layout, .collection-layout) {
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: .875rem;
+}
+body[data-appearance] dialog :is(.dialog-heading, .notes-heading, .setup-dialog > form > header) {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .875rem var(--ui-dialog-pad);
+  height: auto;
+  min-block-size: 0;
+  position: static;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface-raised);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+body[data-appearance] dialog :is(h2, .notes-heading h2) {
+  margin: 0;
+  font: var(--ui-weight) var(--ui-dialog-title)/1.3 var(--desktop-font);
+  letter-spacing: -.015em;
+}
+body[data-appearance] dialog :is(h3, .settings-section > strong, .resource-section-title > strong) {
+  font: var(--ui-weight) var(--ui-subtitle)/1.35 var(--desktop-font);
+  margin: 0;
+}
+body[data-appearance] dialog :is(.eyebrow, .shield-eyebrow, small, .setup-status, .save-status, .provider-status span, .mapping-note,
+  .shield-review-status, .resource-section-title span, .panel-title > span, .finding-item small, .finding-item > b,
+  .privacy-ledger-summary span, .privacy-ledger-summary b, .privacy-receipt-heading :is(span,time), .privacy-receipt-checks span,
+  .note-actions span, .resource-dialog-actions span, .model-runtime-summary, .secret-note, .routing-log article span,
+  .resource-empty, .resource-option small, .shield-attachments article > span, .shield-attachments > div,
+  .shield-steps, .shield-summary span, .shield-clear small, .shield-ledger span, .finding-list summary, .frontier-registry article span) {
+  font-size: var(--ui-caption);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+body[data-appearance] dialog :is(label, summary, .panel-title strong, legend, .model-override-card > strong, .shield-columns section > p,
+  .resource-option strong, .shield-attachments article strong) {
+  font-size: var(--ui-text);
+  line-height: 1.4;
+  font-weight: var(--ui-weight);
+  letter-spacing: 0;
+  text-transform: none;
+}
+body[data-appearance] dialog :is(p, pre, code, legend, label, small, dd, dt, time) { overflow-wrap: anywhere; }
+body[data-appearance] dialog :is(input:not([type="checkbox"],[type="file"]), select, textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--ui-control);
+  font: 400 var(--ui-text)/1.4 var(--desktop-font);
+  padding: 6px 9px;
+  letter-spacing: 0;
+}
+body[data-appearance] dialog input[type="checkbox"] { inline-size: 1rem; block-size: 1rem; flex: 0 0 1rem; margin: 0; }
+body[data-appearance] dialog button { min-block-size: var(--ui-control); font-size: var(--ui-text); line-height: 1.35; padding: 6px 11px; white-space: normal; }
+body[data-appearance] dialog .notes-heading > button { min-inline-size: var(--ui-control); font-size: var(--ui-subtitle); padding: 3px 9px; }
+body[data-appearance] dialog :is(.dialog-actions, .setup-actions, .resource-dialog-actions) {
+  padding: .625rem var(--ui-dialog-pad);
+  border-block-start: 1px solid var(--line);
+  background: var(--reading-surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+body[data-appearance] dialog :is(.dialog-actions, .setup-actions, .resource-dialog-actions) > :is(.save-status, .setup-status, #resource-status) {
+  flex: 1 1 13rem;
+  min-block-size: 0;
+  min-inline-size: 0;
+  margin: 0 auto 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+body[data-appearance] dialog :is(.save-status, .setup-status):empty { display: none; }
+
+/* Settings, ledger, and review: aligned fields with no intrinsic-width overflow. */
+body[data-appearance] #settings-dialog .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-content: start;
+  align-items: start;
+  padding: 1rem var(--ui-dialog-pad);
+}
+body[data-appearance] #settings-dialog .settings-grid > :not(label) { grid-column: 1 / -1; min-inline-size: 0; }
+body[data-appearance] dialog :is(.settings-grid label:not(.toggle), .provider-picker label, .setup-scroll label, .shield-summary > label, .ledger-rule-input > label) {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-inline-size: 0;
+}
+body[data-appearance] dialog :is(.toggle, .confirm) { display: flex; gap: 9px; align-items: flex-start; }
+body[data-appearance] dialog :is(.settings-grid input[type="checkbox"], .confirm input, .toggle input) { margin-block-start: 2px; }
+body[data-appearance] dialog :is(.routing-audit-heading, .routing-log article div, .behavior-policy-actions, .resource-section-title, .privacy-receipt-heading) { flex-wrap: wrap; }
+body[data-appearance] .shield-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+body[data-appearance] .shield-columns > section { min-inline-size: 0; }
+body[data-appearance] .panel-title { flex-wrap: wrap; align-items: baseline; gap: 5px 12px; }
+body[data-appearance] .panel-title > span { text-transform: none; }
+body[data-appearance] .shield-columns pre,
+body[data-appearance] .shield-columns .outbound-instructions > pre { min-height: 0; max-block-size: 19rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--ui-caption); }
+body[data-appearance] .shield-summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+body[data-appearance] .shield-summary label select { width: 100%; }
+body[data-appearance] .provider-picker { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; align-items: end; }
+body[data-appearance] .finding-list { max-block-size: 20rem; }
+body[data-appearance] .finding-item { grid-template-columns: 1rem minmax(0, 1fr) minmax(0, 8.5rem); gap: 7px; align-items: start; }
+body[data-appearance] .finding-item input { margin-top: 10px; }
+body[data-appearance] .finding-item select { width: 100%; }
+body[data-appearance] .finding-item code { white-space: normal; overflow-wrap: anywhere; font-size: var(--ui-caption); }
+body[data-appearance] .finding-item > b { justify-self: end; text-align: end; overflow-wrap: anywhere; }
+body[data-appearance] .privacy-ledger-body { padding: 1rem var(--ui-dialog-pad); }
+body[data-appearance] .privacy-ledger-list article { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr); }
+body[data-appearance] .privacy-ledger-list code { overflow-wrap: anywhere; font-size: var(--ui-caption); }
+body[data-appearance] .privacy-ledger-list strong { font-size: var(--ui-text); }
+body[data-appearance] .ledger-rule-input { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: end; }
+body[data-appearance] .ledger-rule-input :is(input, select) { inline-size: 100%; }
+body[data-appearance] .ledger-edit-panel > label:not([hidden]),
+body[data-appearance] .ledger-template-copy label { column-gap: 10px; }
+
+/* Connection/template forms, and editor dialogs with long lists. */
+body[data-appearance] .setup-scroll { padding: 1rem var(--ui-dialog-pad); }
+body[data-appearance] .setup-scroll > p:first-child { margin-top: 0; }
+body[data-appearance] .setup-scroll fieldset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  min-inline-size: 0;
+  margin: .625rem 0 1rem;
+  gap: 10px 14px;
+}
+body[data-appearance] .connection-field { min-inline-size: 0; display: grid; align-content: start; gap: 5px; }
+body[data-appearance] .connection-field > button { justify-self: start; }
+body[data-appearance] .setup-scroll .hostname-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) auto auto;
+  align-items: end;
+  min-inline-size: 0;
+}
+body[data-appearance] .setup-scroll :is(.hostname-row label:nth-child(2), .template-rule-options label:not([hidden])) {
+  display: flex;
+  min-block-size: var(--ui-control);
+  gap: 6px;
+  align-items: center;
+}
+body[data-appearance] .template-rule { grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr) minmax(0, 1fr); align-items: end; }
+body[data-appearance] #resources-dialog .resource-body { max-block-size: none; padding: 1rem var(--ui-dialog-pad); }
+body[data-appearance] :is(.notes-layout, .collection-layout) { min-block-size: 0; }
+body[data-appearance] :is(.notes-list-panel, .collection-list-panel, .note-editor, .collection-editor) { min-inline-size: 0; }
+body[data-appearance] .note-editor textarea { min-block-size: min(19rem, 42dvh); }
+body[data-appearance] :is(.resource-grid, .collection-member-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-appearance] :is(.collection-name-label, .note-actions) { letter-spacing: 0; text-transform: none; }
+body[data-appearance] .note-actions { flex-wrap: wrap; }
+
+/* The parent endorsement uses the canonical light-surface lockup. */
+body[data-appearance] .workspace-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block-start: .35rem;
+}
+body[data-appearance] .workspace-maker {
+  display: block;
+  inline-size: min(100%, 17.5rem);
+  block-size: auto;
+}
+
+@media (max-width: 740px) {
+  body[data-appearance] { --ui-control: 2.5rem; --ui-dialog-limit: calc(100dvh - 1rem); }
+  body[data-appearance] #settings-dialog .settings-grid,
+  body[data-appearance] :is(.shield-columns, .shield-summary, .provider-picker, .ledger-rule-input, .template-rule, .setup-scroll .hostname-row, .setup-scroll fieldset, .notes-layout, .collection-layout) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-appearance] .shield-columns pre { max-block-size: 14rem; }
+  body[data-appearance] :is(.notes-list-panel, .collection-list-panel) {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+    max-block-size: 11rem;
+    overflow: auto;
+  }
+  body[data-appearance] .message.assistant { padding-inline-end: .875rem; padding-block-start: 2rem; }
+}
+@media (max-width: 500px) {
+  body[data-appearance] :is(.privacy-ledger-list article, .resource-grid, .collection-member-grid) { grid-template-columns: minmax(0, 1fr); }
+  body[data-appearance] .finding-item { grid-template-columns: 1rem minmax(0, 1fr); }
+  body[data-appearance] .finding-item > b { grid-column: 2; justify-self: start; text-align: start; }
+  body[data-appearance] .header-actions .header-ledger-button { max-inline-size: 7.5rem; white-space: normal; }
+}

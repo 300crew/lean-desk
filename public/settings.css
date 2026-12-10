@@ -283,7 +283,7 @@ header > div:first-child strong {
 }
 .palette-preview {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   height: 13px;
   margin-top: 7px;
   overflow: hidden;
@@ -292,16 +292,19 @@ header > div:first-child strong {
   background: var(--paper);
 }
 .palette-preview i:nth-child(1) {
-  background: var(--forest);
+  background: var(--accent);
 }
 .palette-preview i:nth-child(2) {
-  background: var(--terracotta);
+  background: var(--companion);
 }
 .palette-preview i:nth-child(3) {
-  background: var(--sage);
+  background: var(--selection);
 }
 .palette-preview i:nth-child(4) {
-  background: var(--ivory);
+  background: var(--chrome);
+}
+.palette-preview i:nth-child(5) {
+  background: var(--reading-surface);
 }
 .brand-logo {
   display: none;
@@ -311,130 +314,6 @@ header > div:first-child strong {
 }
 .message.assistant::before {
   content: var(--workspace-name, "Lean Desk");
-}
- body[data-theme="slate"] {
-  --forest: #263238;
-  --forest-2: #36474f;
-  --ivory: #f2f3f2;
-  --paper: #fff;
-  --terracotta: #c78332;
-  --terracotta-soft: #f4dfc4;
-  --sage: #607d8b;
-  --sage-soft: #e2ebee;
-  --gold: #d6a64f;
-  --text: #263238;
-  --muted: #68777d;
-  --line: #d5dcde;
-  --soft: #e9edef;
-  background: linear-gradient(145deg, #f5f6f5, #ecefef);
-}
-body[data-theme="slate"] .sidebar {
-  background: linear-gradient(165deg, #263238, #172126);
-}
-body[data-theme="blueprint"] {
-  --forest: #183a59;
-  --forest-2: #245779;
-  --ivory: #f8f3e7;
-  --paper: #fff;
-  --terracotta: #20a4c5;
-  --terracotta-soft: #d9f1f6;
-  --sage: #3a7188;
-  --sage-soft: #dcebf0;
-  --gold: #d6b96f;
-  --text: #173149;
-  --muted: #627581;
-  --line: #d5e0e4;
-  --soft: #edf4f6;
-  background: linear-gradient(145deg, #fbf8ef, #eaf3f6);
-}
-body[data-theme="blueprint"] .sidebar {
-  background: linear-gradient(165deg, #1c4668, #102c45);
-}
-body[data-theme="blueprint"] .new-button {
-  background: linear-gradient(135deg, #d7bd79, #c7a75b);
-  border-color: #ead69e;
-  color: #183a59;
-}
-body[data-theme="redwood"] {
-  --forest: #6b2838;
-  --forest-2: #83374a;
-  --ivory: #fff7ec;
-  --paper: #fffdfa;
-  --terracotta: #c56d5c;
-  --terracotta-soft: #f5ddd6;
-  --sage: #8a5a62;
-  --sage-soft: #f0e2e3;
-  --gold: #c69a55;
-  --text: #452a30;
-  --muted: #79656a;
-  --line: #ead7d5;
-  --soft: #faeeea;
-  background: linear-gradient(145deg, #fffaf2, #f7e7e2);
-}
-body[data-theme="redwood"] .sidebar {
-  background: linear-gradient(165deg, #743044, #4b1d2a);
-}
-body[data-theme="alpine"] {
-  --forest: #174f46;
-  --forest-2: #246a5d;
-  --ivory: #f4f8f2;
-  --paper: #fff;
-  --terracotta: #839d72;
-  --terracotta-soft: #e4eddc;
-  --sage: #4d8272;
-  --sage-soft: #dcebe5;
-  --gold: #b5a66a;
-  --text: #203e39;
-  --muted: #657a74;
-  --line: #d5e2dc;
-  --soft: #eaf2ed;
-  background: linear-gradient(145deg, #f8fbf7, #e9f2ee);
-}
-body[data-theme="alpine"] .sidebar {
-  background: linear-gradient(165deg, #1d5d52, #123c36);
-}
-body[data-theme="executive"] {
-  --forest: #222b35;
-  --forest-2: #34424f;
-  --ivory: #faf9f5;
-  --paper: #fff;
-  --terracotta: #a78135;
-  --terracotta-soft: #f0e5c9;
-  --sage: #687789;
-  --sage-soft: #e5e9ed;
-  --gold: #b8964f;
-  --text: #202832;
-  --muted: #69717a;
-  --line: #dde0e2;
-  --soft: #f0f1f2;
-  background: linear-gradient(145deg, #fcfbf8, #eef0f1);
-}
-body[data-theme="executive"] .sidebar {
-  background: linear-gradient(165deg, #28333e, #171e25);
-}
-body[data-theme="executive"] .new-button {
-  background: linear-gradient(135deg, #c9ad69, #ad8a43);
-  border-color: #deca96;
-  color: #202832;
-}
-body[data-theme="midnight"] {
-  --forest: #292825;
-  --forest-2: #3a3732;
-  --ivory: #f5efe3;
-  --paper: #fffdfa;
-  --terracotta: #b7683f;
-  --terracotta-soft: #f1ded0;
-  --sage: #726c62;
-  --sage-soft: #e9e4da;
-  --gold: #c99657;
-  --text: #2e2b27;
-  --muted: #756f66;
-  --line: #ded7cb;
-  --soft: #f0ece4;
-  background: linear-gradient(145deg, #faf6ed, #ece7dd);
-}
-body[data-theme="midnight"] .sidebar {
-  background: linear-gradient(165deg, #34322e, #1d1c1a);
 }
 @media (max-width: 900px) {
   .profile-badge {

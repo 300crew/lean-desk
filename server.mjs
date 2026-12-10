@@ -7,6 +7,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import {
   createOutboundPayload,
+  literalMaskMatches,
   mergePrivacyLedger,
   normalizePlaceholderVariants,
   privacyLedgerContract,
@@ -32,6 +33,7 @@ import { deepReadFirecrawl } from "./firecrawl.mjs";
 import { readJina } from "./jina.mjs";
 import { connectionKeys, connectionKey, normalizeKeyChanges, useConnectionLookup } from "./connections.mjs";
 import { eligibleReaderUrl, hasOutboundHostname, normalizeHostnameRules } from "./hostname-masks.mjs";
+import { builtinTemplates, compactProtectedHistory, maskingProfiles, maskValueKey, normalizeLedgerChanges, normalizeTemplate } from "./masking-templates.mjs";
 import {
   MAX_ATTACHMENTS,
   attachmentPrompt,
@@ -98,6 +100,8 @@ db.exec(`PRAGMA busy_timeout=5000;
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS connection_secrets(name TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS privacy_templates(id TEXT PRIMARY KEY,ciphertext TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS conversation_mask_rules(conversation_id TEXT PRIMARY KEY,ciphertext TEXT NOT NULL,FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN('user','assistant')),content TEXT NOT NULL,route TEXT NOT NULL,model TEXT,created_at TEXT NOT NULL,FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS attachments(id TEXT PRIMARY KEY,conversation_id TEXT,message_id TEXT,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,path TEXT NOT NULL,extracted_text TEXT NOT NULL,truncated INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,FOREIGN KEY(message_id) REFERENCES messages(id) ON DELETE SET NULL);
@@ -127,6 +131,9 @@ if (!messageColumns.has("privacy_json"))
   db.exec("ALTER TABLE messages ADD COLUMN privacy_json TEXT");
 if (!messageColumns.has("sources_json"))
   db.exec("ALTER TABLE messages ADD COLUMN sources_json TEXT");
+const receiptColumns = new Set(db.prepare("PRAGMA table_info(privacy_receipts)").all().map(({ name }) => name));
+if (!receiptColumns.has("allowed_values")) db.exec("ALTER TABLE privacy_receipts ADD COLUMN allowed_values INTEGER NOT NULL DEFAULT 0");
+if (!receiptColumns.has("summarized_messages")) db.exec("ALTER TABLE privacy_receipts ADD COLUMN summarized_messages INTEGER NOT NULL DEFAULT 0");
 db.exec("PRAGMA optimize");
 const findSecret = db.prepare("SELECT value FROM connection_secrets WHERE name=?");
 useConnectionLookup(name => {
@@ -157,6 +164,7 @@ const defaultConfig = {
   piiScan: true,
   retentionDays: 0,
   experienceMode: "superuser",
+  appearance: "windows-11",
   theme: "electrify",
   workspaceName: "Lean Desk",
   hostnameMasks: [],
@@ -248,9 +256,12 @@ export function validateConfig(input) {
     !["superuser", "frontier-user", "local-user"].includes(next.experienceMode)
   )
     throw new Error("Experience mode is invalid");
+  if (!["windows-11", "macos", "gnome", "chatgpt"].includes(next.appearance))
+    throw new Error("App style is invalid");
   if (
     ![
       "electrify",
+      "fluent-blue",
       "slate",
       "blueprint",
       "redwood",
@@ -393,6 +404,51 @@ function privacyLedgerSummary(conversationId, ledger = null) {
   };
 }
 
+function maskingTemplate(id) {
+  const builtin = builtinTemplates.find(item => item.id === id);
+  if (builtin) return builtin;
+  const row = db.prepare("SELECT ciphertext FROM privacy_templates WHERE id=?").get(id);
+  return row ? decryptPrivacyLedger(row.ciphertext, ledgerKey)[0] : null;
+}
+
+function allMaskingTemplates() {
+  const custom = db.prepare("SELECT ciphertext FROM privacy_templates").all()
+    .map(row => decryptPrivacyLedger(row.ciphertext, ledgerKey)[0])
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return [...builtinTemplates, ...custom];
+}
+
+function conversationMaskRules(conversationId) {
+  const row = conversationId && db.prepare("SELECT ciphertext FROM conversation_mask_rules WHERE conversation_id=?").get(conversationId);
+  return row ? decryptPrivacyLedger(row.ciphertext, ledgerKey)[0] : { templateId: "builtin-strict", rules: [] };
+}
+
+function saveConversationMaskRules(conversationId, value) {
+  db.prepare("INSERT OR REPLACE INTO conversation_mask_rules VALUES(?,?)")
+    .run(conversationId, encryptPrivacyLedger([value], ledgerKey));
+}
+
+function privacyPlan(conversationId, templateId) {
+  const policy = conversationMaskRules(conversationId);
+  const template = maskingTemplate(templateId || policy.templateId);
+  if (!template) throw new Error("The selected masking template is unavailable. Choose another template.");
+  const hostnameMasks = getConfig().hostnameMasks;
+  const rules = [
+    ...template.rules,
+    ...policy.rules.filter(item => item.action === "protect")
+      .map(item => ({ ...item, required: true, source: "ledger-rule" })),
+  ];
+  const allowedValues = policy.rules.filter(item => item.action === "allow").map(item => item.value);
+  return { policy, hostnameMasks, template, rules, allowedValues,
+    fingerprint: sha256(JSON.stringify({ policy, template, hostnameMasks })) };
+}
+
+function requiredRuleSurvives(text, plan) {
+  return plan.rules.some(rule => rule.required && (rule.kind === "hostname"
+    ? hasOutboundHostname(text, [{ hostname: rule.value, includeSubdomains: rule.includeSubdomains }])
+    : !literalMaskMatches(text, rule.value).next().done));
+}
+
 export function sha256(value) {
   return createHash("sha256").update(String(value || ""), "utf8").digest("hex");
 }
@@ -423,6 +479,8 @@ function publicPrivacyReceipt(receipt) {
     requestSha256: receipt.request_sha256,
     answerSha256: receipt.answer_sha256,
     historyMessages: receipt.history_messages,
+    summarizedMessages: receipt.summarized_messages,
+    allowedValues: receipt.allowed_values,
     ledgerEntries: receipt.ledger_entries,
     replacedOccurrences: receipt.replaced_occurrences,
     outboundPlaceholders: receipt.outbound_placeholders,
@@ -453,6 +511,8 @@ function savePrivacyReceipt({
   protectedRequest,
   outboundText,
   historyMessages,
+  summarizedMessages,
+  allowedValues,
   protectedAnswer,
   ledger,
   replacements,
@@ -474,6 +534,8 @@ function savePrivacyReceipt({
     requestSha256: sha256(protectedRequest),
     answerSha256: sha256(protectedAnswer),
     historyMessages,
+    summarizedMessages,
+    allowedValues,
     ledgerEntries: ledger.length,
     replacedOccurrences: replacements,
     outboundPlaceholders: placeholderCount(outboundText),
@@ -485,7 +547,7 @@ function savePrivacyReceipt({
     createdAt: new Date().toISOString(),
   };
   db.prepare(
-    "INSERT INTO privacy_receipts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO privacy_receipts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
   ).run(
     receipt.id,
     receipt.conversationId,
@@ -508,6 +570,8 @@ function savePrivacyReceipt({
     receipt.protectedValuesRemaining,
     receipt.status,
     receipt.createdAt,
+    receipt.allowedValues || 0,
+    receipt.summarizedMessages || 0,
   );
   return publicPrivacyReceipt({
     id: receipt.id,
@@ -522,6 +586,8 @@ function savePrivacyReceipt({
     request_sha256: receipt.requestSha256,
     answer_sha256: receipt.answerSha256,
     history_messages: receipt.historyMessages,
+    summarized_messages: receipt.summarizedMessages || 0,
+    allowed_values: receipt.allowedValues || 0,
     ledger_entries: receipt.ledgerEntries,
     replaced_occurrences: receipt.replacedOccurrences,
     outbound_placeholders: receipt.outboundPlaceholders,
@@ -534,15 +600,18 @@ function savePrivacyReceipt({
   });
 }
 
-function createPrivacyReview({ text, profile = "strict", context = {} }) {
+function createPrivacyReview({ text, templateId, context = {} }) {
   cleanPrivacyReviews();
   const id = randomUUID();
   const history = frontierHistory(context.conversationId);
-  const historyText = history.map(({ role, content }) =>
+  const turns = history.map(({ role, content }) =>
     `${role === "assistant" ? "Assistant" : "User"}: ${content}`,
-  ).join("\n\n");
+  );
+  const historyText = turns.join("\n\n");
   const priorContext = historyText ? `Conversation history:\n${historyText}` : "";
   const prefix = priorContext ? `${priorContext}\n\nCurrent request:\n` : "";
+  const plan = privacyPlan(context.conversationId, templateId);
+  let cursor = "Conversation history:\n".length;
   const review = {
     id,
     text,
@@ -550,11 +619,12 @@ function createPrivacyReview({ text, profile = "strict", context = {} }) {
     requestStart: prefix.length,
     historyEnd: priorContext.length,
     historyMessages: history.length,
+    turns: turns.map(turn => { const start = cursor; cursor += turn.length + 2; return [start, start + turn.length]; }),
     historyFingerprint: sha256(JSON.stringify(history)),
-    profile,
+    profile: plan.template.profile,
     context,
     ledger: conversationPrivacyLedger(context.conversationId),
-    hostnameMasks: getConfig().hostnameMasks,
+    plan,
     manualFindings: [],
   };
   refreshPrivacyReview(review);
@@ -573,12 +643,16 @@ function protectedOffset(occurrences, offset) {
 }
 
 function refreshPrivacyReview(review, overrides = []) {
+  const plan = review.plan;
   const scan = scanSensitive(review.sourceText, {
     profile: review.profile,
     ledger: review.ledger,
     manualFindings: review.manualFindings,
     reuseDetectedNames: true,
-    hostnameMasks: review.hostnameMasks,
+    hostnameMasks: plan.hostnameMasks,
+    rules: plan.rules,
+    allowedValues: plan.allowedValues,
+    lockRemembered: true,
     overrides,
   });
   const ledger = mergePrivacyLedger(review.ledger, scan);
@@ -593,16 +667,24 @@ function refreshPrivacyReview(review, overrides = []) {
     `Allowed placeholders: ${contract.placeholders.join(", ") || "none"}.`,
     contract.validation,
   ].join("\n");
-  const protectedHistory = normalizePlaceholderVariants(
-    scan.sanitized.slice(0, protectedOffset(scan.occurrences, review.historyEnd)),
-    contractScan,
-  );
+  const turns = review.turns.map(([start, end]) => normalizePlaceholderVariants(
+    scan.sanitized.slice(protectedOffset(scan.occurrences, start), protectedOffset(scan.occurrences, end)), contractScan,
+  ));
   const protectedRequest = normalizePlaceholderVariants(
     scan.sanitized.slice(protectedOffset(scan.occurrences, review.requestStart)),
     contractScan,
   );
-  const text = `${instructions}\n\n${normalizePlaceholderVariants(scan.sanitized, contractScan)}`;
+  const condensed = compactProtectedHistory(turns, protectedRequest);
+  const exactHistory = normalizePlaceholderVariants(scan.sanitized.slice(0,
+    protectedOffset(scan.occurrences, review.historyEnd)), contractScan);
+  const protectedHistory = condensed.summarized ? `Conversation history:\n${condensed.turns.join("\n\n")}` : exactHistory;
+  const protectedInput = condensed.summarized
+    ? `${protectedHistory}\n\nCurrent request:\n${protectedRequest}`
+    : normalizePlaceholderVariants(scan.sanitized, contractScan);
+  const text = `${instructions}\n\n${protectedInput}`;
   const system = frontierSystemInstructions;
+  const visible = `${system}\n${text}`;
+  const allowed = new Set(plan.allowedValues.map(maskValueKey));
   review.scan = scan;
   review.prepared = {
     text,
@@ -612,8 +694,9 @@ function refreshPrivacyReview(review, overrides = []) {
     contractScan,
     protectedHistory,
     protectedRequest,
-    blocked: protectedValuesRemaining(`${system}\n${text}`, [...review.ledger, ...scan.replacements]).length > 0 ||
-      hasOutboundHostname(`${system}\n${text}`, review.hostnameMasks),
+    summarized: condensed.summarized,
+    blocked: protectedValuesRemaining(visible, [...review.ledger.filter(entry => !allowed.has(maskValueKey(entry.value))), ...scan.replacements]).length > 0 ||
+      hasOutboundHostname(visible, plan.hostnameMasks) || requiredRuleSurvives(visible, plan),
   };
   review.updatedAt = Date.now();
 }
@@ -622,12 +705,19 @@ function publicPrivacyReview(review) {
   const active = review.scan.occurrences.filter(
     (occurrence) => occurrence.active !== false,
   );
+  const remembered = new Set(review.ledger.map(entry => `${entry.token}\0${maskValueKey(entry.value)}`));
+  const distinct = list => new Set(list.map(entry => `${entry.type}\0${maskValueKey(entry.value)}`)).size;
+  const occurrences = review.scan.occurrences.map(item => ({ ...item,
+    unchanged: item.active !== false && remembered.has(`${item.replacement}\0${maskValueKey(item.value)}`),
+  }));
   return {
     id: review.id,
     profile: review.profile,
     riskScore: review.scan.riskScore,
     findings: review.scan.findings,
-    occurrences: review.scan.occurrences,
+    occurrences,
+    template: { id: review.plan.template.id, name: review.plan.template.name },
+    templates: allMaskingTemplates().map(({ id, name }) => ({ id, name })),
     sanitized: review.prepared.protectedRequest,
     sourceText: review.sourceText,
     manualFindings: review.manualFindings,
@@ -636,6 +726,9 @@ function publicPrivacyReview(review) {
       ...privacyLedgerSummary(review.context.conversationId, review.ledger),
       rememberedInRequest: active.filter((item) => item.remembered).length,
       newFindings: active.filter((item) => !item.remembered).length,
+      reusedValues: distinct(occurrences.filter(item => item.unchanged)),
+      newValues: distinct(occurrences.filter(item => item.active !== false && !item.unchanged)),
+      allowedValues: distinct(occurrences.filter(item => item.active === false)),
       followUp: review.ledger.length > 0,
     },
     outbound: {
@@ -644,6 +737,8 @@ function publicPrivacyReview(review) {
       approvalId: review.prepared.approvalId,
       blocked: review.prepared.blocked,
       historyMessages: review.historyMessages,
+      summarizedMessages: review.prepared.summarized,
+      request: review.prepared.protectedRequest,
     },
     attachments: (review.context.attachments || []).map((attachment) => ({
       id: attachment.id,
@@ -2294,17 +2389,43 @@ export async function handleApi(req, res, url) {
     return send(res, 200, await localModels());
   if (req.method === "GET" && url.pathname === "/api/frontier/models")
     return send(res, 200, await listFrontierModels());
+  const templateMatch = url.pathname.match(/^\/api\/privacy\/templates\/([a-f0-9-]+)$/);
+  if (req.method === "GET" && url.pathname === "/api/privacy/templates")
+    return send(res, 200, { templates: allMaskingTemplates(), privacyTypes, profiles: maskingProfiles });
+  if ((req.method === "POST" && url.pathname === "/api/privacy/templates") || (req.method === "PUT" && templateMatch)) {
+    try {
+      const id = templateMatch?.[1] || randomUUID();
+      if (templateMatch && !maskingTemplate(id)) return send(res, 404, { detail: "Masking template not found." });
+      const template = { id, ...normalizeTemplate(await bodyJson(req)), builtin: false };
+      db.prepare("INSERT OR REPLACE INTO privacy_templates VALUES(?,?)").run(id, encryptPrivacyLedger([template], ledgerKey));
+      return send(res, templateMatch ? 200 : 201, { template });
+    } catch (error) { return send(res, 400, { detail: error.message }); }
+  }
+  if (req.method === "DELETE" && templateMatch) {
+    const id = templateMatch[1];
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const inUse = db.prepare("SELECT ciphertext FROM conversation_mask_rules").all().some(row =>
+        decryptPrivacyLedger(row.ciphertext, ledgerKey)[0].templateId === id);
+      if (inUse) return send(res, 409, { detail: "Switch the template in conversations using it before deleting it." });
+      const removed = db.prepare("DELETE FROM privacy_templates WHERE id=?").run(id).changes;
+      return send(res, removed ? 200 : 404, removed ? { deleted: true } : { detail: "Masking template not found." });
+    } finally { db.exec("COMMIT"); }
+  }
   if (req.method === "GET" && url.pathname === "/api/routing/logs")
     return send(res, 200, {
       logs: routingLogRows(url.searchParams.get("limit")),
     });
   if (req.method === "POST" && url.pathname === "/api/privacy/scan") {
     const payload = await bodyJson(req);
+    const template = payload.templateId && maskingTemplate(payload.templateId);
+    if (payload.templateId && !template) return send(res, 404, { detail: "Masking template not found." });
     return send(
       res,
       200,
       scanSensitive(String(payload.text || ""), {
-        profile: String(payload.profile || "strict"),
+        profile: template?.profile || String(payload.profile || "strict"),
+        rules: template?.rules,
         hostnameMasks: getConfig().hostnameMasks,
       }),
     );
@@ -2320,7 +2441,12 @@ export async function handleApi(req, res, url) {
       return send(res, 410, {
         detail: "This privacy review expired. Scan the request again.",
       });
-    const updated = { ...review, profile: String(payload.profile || review.profile) };
+    const updated = { ...review };
+    if (payload.templateId) {
+      if (!maskingTemplate(payload.templateId)) return send(res, 404, { detail: "Masking template not found." });
+      updated.plan = privacyPlan(review.context.conversationId, payload.templateId);
+      updated.profile = updated.plan.template.profile;
+    } else if (Object.hasOwn(maskingProfiles, payload.profile)) updated.profile = payload.profile;
     if (Array.isArray(payload.manualFindings)) {
       updated.manualFindings = payload.manualFindings.slice(0, 50).map((item) => ({
         value: String(item?.value || "").trim().slice(0, 500),
@@ -2362,9 +2488,11 @@ export async function handleApi(req, res, url) {
     if (privacyReviews.get(review.id) !== review)
       return send(res, 409, { detail: changedPreview });
     const config = getConfig();
-    if (JSON.stringify(config.hostnameMasks) !== JSON.stringify(review.hostnameMasks)) {
+    let currentPlan;
+    try { currentPlan = privacyPlan(review.context.conversationId, review.plan.template.id); } catch { /* template removed */ }
+    if (currentPlan?.fingerprint !== review.plan.fingerprint) {
       privacyReviews.delete(review.id);
-      return send(res, 409, { detail: "Hostname rules changed. Review the request again before sending." });
+      return send(res, 409, { detail: "Masking template or ledger rules changed. Review the request again before sending." });
     }
     if (config.frontierPolicy === "never" || config.routingMode === "always-local" || config.experienceMode === "local-user")
       return send(res, 409, { detail: "External requests are disabled in this workspace." });
@@ -2417,6 +2545,8 @@ export async function handleApi(req, res, url) {
       );
     }
     saveConversationPrivacyLedger(conversationId, ledger, review.profile);
+    if (!sendConversationId || JSON.stringify(conversationMaskRules(conversationId)) === JSON.stringify(review.plan.policy))
+      saveConversationMaskRules(conversationId, { ...review.plan.policy, templateId: review.plan.template.id });
     const decision = {
       route: "frontier",
       tier: "frontier",
@@ -2448,6 +2578,8 @@ export async function handleApi(req, res, url) {
           protectedRequest,
           outboundText,
           historyMessages: review.historyMessages,
+          summarizedMessages: approved.summarized,
+          allowedValues: publicPrivacyReview(review).ledger.allowedValues,
           protectedAnswer: normalizedProtectedAnswer,
           ledger,
           replacements: review.scan.replacements.length,
@@ -2751,16 +2883,38 @@ export async function handleApi(req, res, url) {
   const privacyLedgerMatch = url.pathname.match(
     /^\/api\/conversations\/([a-f0-9-]+)\/privacy-ledger$/,
   );
-  if (req.method === "GET" && privacyLedgerMatch) {
+  if (["GET", "PATCH"].includes(req.method) && privacyLedgerMatch) {
     const conversationId = privacyLedgerMatch[1];
     if (
       !db.prepare("SELECT 1 FROM conversations WHERE id=?").get(conversationId)
     )
       return send(res, 404, { detail: "Conversation not found" });
     const ledger = conversationPrivacyLedger(conversationId);
+    const policy = conversationMaskRules(conversationId);
+    const revision = sha256(JSON.stringify({ policy, ledger }));
+    if (req.method === "PATCH") {
+      try {
+        const payload = await bodyJson(req);
+        if (frontierSends.has(conversationId)) return send(res, 409, { detail: "Wait for the current frontier send to finish." });
+        const latest = sha256(JSON.stringify({ policy: conversationMaskRules(conversationId), ledger: conversationPrivacyLedger(conversationId) }));
+        if (latest !== revision || payload.revision !== revision) return send(res, 409, { detail: "The ledger changed. Reopen it before editing." });
+        const templateId = payload.templateId || policy.templateId;
+        if (!maskingTemplate(templateId)) return send(res, 404, { detail: "Masking template not found." });
+        const rules = normalizeLedgerChanges(payload.rules ?? policy.rules);
+        const originalAllowed = new Set(policy.rules.filter(rule => rule.action === "allow").map(rule => maskValueKey(rule.value)));
+        if (payload.confirmAllow !== true && rules.some(rule => rule.action === "allow" && !originalAllowed.has(maskValueKey(rule.value))))
+          return send(res, 400, { detail: "Confirm that new exceptions can appear unmasked in future frontier previews." });
+        saveConversationMaskRules(conversationId, { templateId, rules });
+        return send(res, 200, { saved: true });
+      } catch (error) { return send(res, 400, { detail: error.message }); }
+    }
     res.setHeader("cache-control", "no-store");
     return send(res, 200, {
       summary: privacyLedgerSummary(conversationId, ledger),
+      policy,
+      revision,
+      privacyTypes,
+      templates: allMaskingTemplates().map(({ id, name }) => ({ id, name })),
       entries: ledger.map(({ token, type, value }) => ({
         token,
         type,
@@ -3032,11 +3186,20 @@ export async function handleApi(req, res, url) {
             "Web search is selected, but the Serper API key has not been configured.",
         });
       // Web tools are a distinct egress surface. Search receives no literal prompt URLs.
+      const webPlan = privacyPlan(payload.conversationId);
+      const webLedger = conversationPrivacyLedger(payload.conversationId);
+      const withheld = value => hasOutboundHostname(value, webPlan.hostnameMasks) ||
+        requiredRuleSurvives(value, { rules: webPlan.rules.map(rule => ({ ...rule, required: true })) }) ||
+        protectedValuesRemaining(value, webLedger).length > 0;
+      const publicReaderSource = source => {
+        try { return eligibleReaderUrl(source.url, webPlan.hostnameMasks) && !withheld(decodeURIComponent(source.url)); }
+        catch { return false; }
+      };
       const webText = message.replace(/https?:\/\/[^\s<>()]+/gi, " ");
-      webQuery = webSearchQuery(scanSensitive(webText, { hostnameMasks: config.hostnameMasks }).sanitized);
-      if (hasOutboundHostname(webQuery, config.hostnameMasks))
-        return send(res, 422, { detail: "A private hostname remains in the search query. Remove it or turn off web search." });
-      const explicitSources = explicitWebSources(message).filter(source => eligibleReaderUrl(source.url, config.hostnameMasks));
+      webQuery = webSearchQuery(scanSensitive(webText, { hostnameMasks: webPlan.hostnameMasks, rules: webPlan.rules, ledger: webLedger }).sanitized);
+      if (withheld(webQuery))
+        return send(res, 422, { detail: "A protected value remains in the search query. Remove it or turn off web search." });
+      const explicitSources = explicitWebSources(message).filter(publicReaderSource);
       sources = webQuery ? await searchSerper(webQuery, serperKey, { limit: 5 }) : [];
       const explicitUrls = new Set(explicitSources.map((source) => source.url));
       sources = [
@@ -3048,7 +3211,7 @@ export async function handleApi(req, res, url) {
       const webModel = modelDescriptorFor(modelResult.models, decision.model);
       const webBehavior = resolveModelBehavior(config, decision, webModel);
       const readerRequested = shouldDeepRead(message, deepReadMode, true);
-      const readerSources = sources.filter(source => eligibleReaderUrl(source.url, config.hostnameMasks));
+      const readerSources = sources.filter(publicReaderSource);
       const readerPageLimit = readerSources.length;
       const capableOfDeepRead = deepReadEligible(
         decision,
@@ -3129,6 +3292,8 @@ export async function handleApi(req, res, url) {
         detail: "External fallback is disabled in local configuration.",
       });
     if (decision.route === "frontier") {
+      if (payload.templateId && !maskingTemplate(payload.templateId))
+        return send(res, 404, { detail: "Masking template not found." });
       const frontierAttachments = attachmentsForIds(
         payload.attachmentIds,
         payload.conversationId || null,
@@ -3144,7 +3309,7 @@ export async function handleApi(req, res, url) {
         text: attachmentPrompt(message, frontierAttachments, {
           includeFilenames: false,
         }),
-        profile: "strict",
+        templateId: payload.templateId,
         context: {
           conversationId: payload.conversationId || null,
           userMessage: message,

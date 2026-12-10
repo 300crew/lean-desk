@@ -1,0 +1,164 @@
+/* Keep the send control accessible in all layouts, including the icon-only one. */
+.composer .send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+}
+.send-icon {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.send[data-action="working"] .send-icon { display: none; }
+
+/* The ChatGPT layout borrows the conversation structure, not the brand or service. */
+body[data-appearance="chatgpt"] {
+  --chat-header-size: 3.5rem;
+  --chat-rail: color-mix(in srgb, var(--chrome) 48%, var(--paper));
+  background: var(--reading-surface);
+}
+
+body[data-appearance="chatgpt"] .sidebar {
+  background: var(--chat-rail);
+  border-inline-end-color: var(--line);
+  padding-block-start: 1rem;
+  gap: .65rem;
+}
+
+body[data-appearance="chatgpt"] .brand { padding-inline-end: 1.875rem; }
+body[data-appearance="chatgpt"] .brand::before {
+  flex-basis: 2rem;
+  block-size: 2rem;
+  border-radius: 10px;
+}
+body[data-appearance="chatgpt"] .sidebar .new-button:not(:disabled) {
+  border-radius: 9px;
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--control-ink);
+  box-shadow: none;
+}
+body[data-appearance="chatgpt"] .sidebar .new-button:not(:disabled):hover {
+  background: var(--companion-wash);
+  border-color: var(--companion-line);
+  color: var(--companion-ink);
+}
+
+body[data-appearance="chatgpt"] .recent-label { border: 0; padding-block-start: .75rem; }
+body[data-appearance="chatgpt"] .history-row.current { border-radius: 9px; box-shadow: inset 3px 0 var(--accent); }
+body[data-appearance="chatgpt"] .device { padding: .75rem .25rem .3rem; border: 0; border-block-start: 1px solid var(--line); border-radius: 0; background: none; }
+
+body[data-appearance="chatgpt"] .sidebar-toggle {
+  inset-block-start: .95rem;
+  inset-inline-start: calc(var(--sidebar-width, 252px) - 2.25rem);
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+
+body[data-appearance="chatgpt"] .sidebar-toggle:hover { background: var(--selection); }
+body[data-appearance="chatgpt"] .app-shell.sidebar-collapsed ~ .sidebar-toggle { inset-inline-start: .65rem; }
+
+body[data-appearance="chatgpt"] .app-shell > main {
+  margin: 0;
+  min-block-size: 100dvh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body[data-appearance="chatgpt"] .app-shell > main > header {
+  min-block-size: var(--chat-header-size);
+  padding-block: .5rem;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--reading-surface) 95%, transparent);
+}
+
+body[data-appearance="chatgpt"] .app-shell.sidebar-collapsed > main > header { padding-inline-start: 2.9rem; }
+body[data-appearance="chatgpt"] .app-shell > main > header small { display: none; }
+
+body[data-appearance="chatgpt"] .workspace {
+  display: flex;
+  flex-direction: column;
+  width: min(53rem, 100%);
+  min-block-size: calc(100dvh - var(--chat-header-size));
+  padding: clamp(1rem, 3.3vh, 2.25rem) clamp(.875rem, 4vw, 2.5rem) .625rem;
+  gap: .75rem;
+}
+
+body[data-appearance="chatgpt"] .workspace:has(.welcome:not([hidden])) {
+  padding-block-start: clamp(1rem, calc((100dvh - 30rem) * .38), 13rem);
+}
+
+body[data-appearance="chatgpt"] .welcome {
+  background: none;
+  padding-block: .25rem;
+}
+body[data-appearance="chatgpt"] .welcome .eyebrow { display: none; }
+body[data-appearance="chatgpt"] .welcome h1 { margin-block-start: 1rem; }
+body[data-appearance="chatgpt"] .welcome-mark {
+  block-size: 2.75rem;
+  inline-size: 2.75rem;
+  border-radius: 50%;
+  box-shadow: none;
+}
+body[data-appearance="chatgpt"] .starters button { border-radius: 999px; }
+
+body[data-appearance="chatgpt"] .workspace:has(.welcome[hidden]) .messages { flex: 1 0 auto; align-content: start; }
+body[data-appearance="chatgpt"] .messages:empty { display: none; }
+body[data-appearance="chatgpt"] .message.user { border-radius: 1.25rem 1.25rem .5rem 1.25rem; }
+body[data-appearance="chatgpt"] #route { align-self: flex-start; }
+
+body[data-appearance="chatgpt"] .composer {
+  border-radius: 1.5rem;
+  padding: .7rem;
+  bottom: .75rem;
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--shadow-color) 9%, transparent);
+}
+body[data-appearance="chatgpt"] .composer.composer-unpinned { bottom: auto; }
+body[data-appearance="chatgpt"] .composer-bar > :is(.attach, .resource-button),
+body[data-appearance="chatgpt"] .composer-tools > summary { border-radius: 999px; }
+
+body[data-appearance="chatgpt"] .composer-bar .send {
+  min-inline-size: var(--ui-control);
+  inline-size: var(--ui-control);
+  padding: 0;
+  border-radius: 50%;
+}
+
+body[data-appearance="chatgpt"] .send-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+body[data-appearance="chatgpt"] .send[data-action="working"]::after { content: "…"; }
+body[data-appearance="chatgpt"] .workspace:has(.welcome:not([hidden])) .workspace-footer { margin-block-start: auto; }
+
+@media (max-width: 760px) {
+  body[data-appearance="chatgpt"] .sidebar { padding-block-start: .75rem; }
+  body[data-appearance="chatgpt"] .sidebar-toggle,
+  body[data-appearance="chatgpt"] .app-shell.sidebar-collapsed ~ .sidebar-toggle {
+    inset-inline-start: auto;
+    inset-inline-end: .65rem;
+    inset-block-start: .75rem;
+  }
+  body[data-appearance="chatgpt"] .app-shell.sidebar-collapsed > main > header {
+    padding-inline-start: .75rem;
+    padding-inline-end: 2.9rem;
+  }
+  body[data-appearance="chatgpt"] .workspace { min-block-size: 0; }
+  body[data-appearance="chatgpt"] .app-shell.sidebar-collapsed .workspace {
+    min-block-size: calc(100dvh - var(--chat-header-size));
+  }
+}

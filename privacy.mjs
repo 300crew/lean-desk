@@ -136,6 +136,25 @@ function manualCandidates(text, manualFindings = []) {
   return candidates;
 }
 
+export function* literalMaskMatches(text, value) {
+  const literal = String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (literal) yield* text.matchAll(new RegExp(literal, "giu"));
+}
+
+function literalRuleCandidates(text, rules = []) {
+  return rules.flatMap(rule => {
+    const matches = rule.kind === "hostname"
+      ? hostnameMatches(text, [{ hostname: rule.value, includeSubdomains: rule.includeSubdomains }])
+      : literalMaskMatches(text, rule.value);
+    return [...matches].map(match => ({
+      id: findingId(rule.type, match.index, match.index + match[0].length, match[0]),
+      start: match.index, end: match.index + match[0].length, value: match[0],
+      type: rule.type, label: privacyTypes[rule.type], confidence: 1, active: true,
+      source: rule.source || "template-rule", required: rule.required === true,
+    }));
+  }).sort((a, b) => b.value.length - a.value.length);
+}
+
 const normalizedValue = (value) =>
   String(value || "").trim().toLocaleLowerCase();
 
@@ -158,8 +177,7 @@ function detectedNameMentions(text, findings) {
 
 function ledgerCandidates(text, ledger = []) {
   const candidates = [];
-  const lowerText = text.toLocaleLowerCase();
-  for (const item of ledger.slice(0, 500)) {
+  for (const item of ledger) {
     const value = String(item.value || "").trim().slice(0, 500);
     const type = String(item.type || "CONFIDENTIAL").toUpperCase();
     const replacement = String(item.token || "");
@@ -171,23 +189,21 @@ function ledgerCandidates(text, ledger = []) {
       )
     )
       continue;
-    const needle = value.toLocaleLowerCase();
-    let start = 0;
-    while ((start = lowerText.indexOf(needle, start)) !== -1) {
+    for (const match of literalMaskMatches(text, value)) {
+      const start = match.index;
       candidates.push({
-        id: findingId(type, start, start + value.length, value),
+        id: findingId(type, start, start + match[0].length, match[0]),
         type,
         label: privacyTypes[type],
         confidence: 1,
-        value,
+        value: match[0],
         start,
-        end: start + value.length,
+        end: start + match[0].length,
         active: true,
         source: "conversation-ledger",
         replacement,
         remembered: true,
       });
-      start += value.length;
     }
   }
   return candidates;
@@ -315,13 +331,24 @@ export function scanSensitive(text, options = {}) {
   const hostnames = [...hostnameMatches(text, options.hostnameMasks)].map(match => ({
     id: findingId("HOSTNAME", match.index, match.index + match[0].length, match[0]),
     type: "HOSTNAME", label: privacyTypes.HOSTNAME, confidence: 1, value: match[0],
-    start: match.index, end: match.index + match[0].length, active: true, source: "hostname-rule",
+    start: match.index, end: match.index + match[0].length, active: true, source: "hostname-rule", required: true,
   })).sort((a, b) => b.value.length - a.value.length);
+  const rules = literalRuleCandidates(text, options.rules);
+  const exemptions = new Set((options.allowedValues || []).map(normalizedValue));
+  const protectedRules = [...hostnames, ...rules.filter(item => item.required)];
+  const remembered = ledgerCandidates(text, options.ledger);
+  const templateOrManual = [...manual, ...rules.filter(item => !item.required)];
+  // Preserve a whole structured mask when a required literal is inside it (for example, a private host in an email).
+  const fullStructured = detected.filter(item => protectedRules.some(rule =>
+    item.start <= rule.start && item.end >= rule.end && item.end - item.start > rule.end - rule.start));
   const prioritized = [
-    ...ledgerCandidates(text, options.ledger),
-    ...manual,
+    ...fullStructured,
+    ...remembered.filter(item => !exemptions.has(normalizedValue(item.value))).sort((a, b) => b.value.length - a.value.length),
+    ...protectedRules,
+    ...templateOrManual,
     ...detected,
-    ...hostnames,
+    ...remembered.filter(item => exemptions.has(normalizedValue(item.value))),
+    ...literalRuleCandidates(text, (options.allowedValues || []).map(value => ({ value, type: "CONFIDENTIAL", source: "ledger-exception" }))),
     ...(options.reuseDetectedNames ? detectedNameMentions(text, [...manual, ...detected]) : []),
   ];
   const accepted = [];
@@ -330,14 +357,17 @@ export function scanSensitive(text, options = {}) {
       accepted.push(candidate);
   }
   accepted.sort((a, b) => a.start - b.start);
+  const overrides = new Map((options.overrides || []).map(item => [item.id, item]));
   const occurrences = applyPartyBundles(
     text,
     assignPlaceholders(
       accepted.map((finding) => {
-        const override = options.overrides?.find(
-          (item) => item.id === finding.id,
-        );
-        if (!override || finding.source === "hostname-rule") return finding;
+        const override = overrides.get(finding.id);
+        const required = finding.required || protectedRules.some(rule => finding.start < rule.end && finding.end > rule.start);
+        if (required) return { ...finding, required: true };
+        if (exemptions.has(normalizedValue(finding.value)) && !["manual-review", "ledger-rule"].includes(finding.source))
+          return { ...finding, active: false, allowed: true };
+        if (!override || (options.lockRemembered && finding.remembered)) return finding;
         const type = privacyTypes[override.type]
           ? override.type
           : finding.type;

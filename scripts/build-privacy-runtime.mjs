@@ -1,20 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, rename, rm } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { mkdtemp, readdir, realpath, rename, rm } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundledPythonPath, checkPrivacyDetector, detectWithPresidio } from "../privacy-detector.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const runtime = join(root, ".privacy-runtime");
+const desktopRuntime = join(root, ".privacy-runtime");
 const pythonVersion = "3.11.15";
 const uvVersion = "0.10.9"; // pins uv's vetted standalone CPython archives as well
 
-export async function buildPrivacyRuntime(arch = process.arch) {
+export async function buildPrivacyRuntime(arch = process.arch, { runtime = desktopRuntime } = {}) {
   if (!["darwin", "win32"].includes(process.platform) || arch !== process.arch)
     throw new Error("Build the privacy runtime on a macOS or Windows host with native Node for the target architecture.");
 
-  const staging = await mkdtemp(join(root, ".privacy-runtime-build-"));
+  const staging = await mkdtemp(join(dirname(runtime), ".privacy-runtime-build-"));
   try {
     const env = { ...process.env, UV_CACHE_DIR: join(staging, "cache") };
     // Do not accept an alternate runtime mirror or registry from a developer's uv config.
@@ -40,12 +40,13 @@ export async function buildPrivacyRuntime(arch = process.arch) {
     const site = execFileSync(executable,
       ["-I", "-B", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
       { encoding: "utf8", windowsHide: true }).trim();
-    const siteRelative = relative(installed, site);
+    const sitePath = isAbsolute(site) ? await realpath(site) : "";
+    const siteRelative = sitePath ? relative(await realpath(installed), sitePath) : "";
     if (!isAbsolute(site) || !siteRelative || isAbsolute(siteRelative) ||
         siteRelative === ".." || siteRelative.startsWith(`..${sep}`))
       throw new Error("Refusing to install into a non-bundled Python location.");
 
-    runUv(["--no-config", "pip", "install", "--python", executable, "--target", site,
+    runUv(["--no-config", "pip", "install", "--python", executable, "--target", sitePath,
       "--link-mode", "copy", "--only-binary", ":all:",
       "--default-index", "https://pypi.org/simple", "--require-hashes", "-r",
       join(root, "privacy-python", "requirements.lock")]);

@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const packaged = /[/\\]app\.asar[/\\]?$/.test(root);
+const packaged = basename(resolve(root)) === "app.asar" ||
+  (basename(resolve(root)) === "app" && existsSync(join(root, "standalone-cli.json")));
 const bundledRuntime = packaged ? join(dirname(resolve(root)), "privacy-runtime") : null;
 const workerPath = join(root, "privacy-python", "worker.py")
   .replace(/([/\\])app\.asar(?=[/\\])/, "$1app.asar.unpacked");
@@ -15,7 +16,7 @@ const types = new Set(["PERSON", "COMPANY", "EMAIL", "PHONE", "SSN", "PAYMENT_CA
   "BANK_ACCOUNT", "DRIVER_LICENSE", "PASSPORT", "IP_ADDRESS"]);
 const defaultModel = "en_core_web_sm";
 const setupMessage = packaged
-  ? "The bundled Presidio + spaCy scanner is unavailable. Reinstall Lean Desk from a trusted installer for this computer. Nothing was sent."
+  ? "The bundled Presidio + spaCy scanner is unavailable. Download a fresh Lean Desk package for this computer. Nothing was sent."
   : "The local Presidio + spaCy scanner is unavailable. Run npm run privacy:setup from the Lean Desk checkout or configure LEAN_DESK_PRIVACY_PYTHON, then try again. Nothing was sent.";
 
 export class PrivacyDetectorError extends Error {

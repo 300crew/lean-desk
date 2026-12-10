@@ -29,6 +29,7 @@ Run builds from the source root with the locked dev dependencies and uv 0.10.9 i
 | Apple Silicon Mac | `npm run build:mac:arm64` | DMG and ZIP in `release/`; build on macOS |
 | Intel Mac | `npm run build:mac:x64` | DMG and ZIP in `release/`; build on macOS |
 | Windows x64 | `npm run build:win` | NSIS installer EXE and portable EXE in `release/`; prefer a Windows build host |
+| Standalone CLI | `npm run build:cli` | Archive in `release/cli/`; build natively for the target, see [CLI distribution](docs/CLI_DISTRIBUTION.md) |
 | Unpacked local app | `npm run build:dir` | A temporary output directory printed by the script; no installer |
 
 Confirm the intended artifact really exists before sharing its path. A source commit alone does not produce a download. For CI builds, see [Desktop distribution](docs/DESKTOP_DISTRIBUTION.md) and the [build workflow](.github/workflows/build-desktop.yml): a manual run on the desired branch with the release tag left blank produces downloadable Actions artifacts if it succeeds. Don't create a release tag, publish installers, or change signing settings without explicit authorization. These are test builds; see the distribution guide before sharing them.

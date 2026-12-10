@@ -2,7 +2,7 @@
 
 Get test installers from **Artifacts** in a successful [Lean Desk build](https://github.com/300crew/lean-desk/actions/workflows/build-desktop.yml), or from [Releases](https://github.com/300crew/lean-desk/releases) for tagged builds. Download the `arm64.dmg` for Apple Silicon, the `x64.dmg` for Intel Macs, or the `x64.exe` for Windows x64. Do not use the Lean AI installers for Lean Desk.
 
-Mac test builds are ad-hoc signed but not Developer ID-signed or notarized; Windows test installers are unsigned. Managed Windows/macOS machines may block them. Sign and notarize before broad distribution. Do not turn off OS protections globally. Install only artifacts you trust. The CLI is currently a Node command from source (`npm run cli` or `npm link`).
+Mac test builds are ad-hoc signed but not Developer ID-signed or notarized; Windows test installers are unsigned. Managed Windows/macOS machines may block them. Sign and notarize before broad distribution. Do not turn off OS protections globally. Install only artifacts you trust. The [standalone CLI archives](CLI_DISTRIBUTION.md) are separate from these desktop installers.
 
 Packaged workspaces live under `~/Library/Application Support/Lean Desk` on macOS, `%APPDATA%\Lean Desk` on Windows, and the Electron user config directory on Linux. A source run uses `data/` by default. `LEAN_DESK_DATA_DIR` allows the browser source run and CLI to share an explicit location. A packaged profile contains `workspace-data/`; optional environment settings go in `lean-desk.env` adjacent to it. Replacing the app should not require replacing its data directory. The repository and builds never include a populated workspace or credentials.
 

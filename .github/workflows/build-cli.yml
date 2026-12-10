@@ -1,0 +1,124 @@
+name: Build and publish standalone Lean Desk CLI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-desk-cli-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: npm ci
+      - run: npm run verify:repo
+      - run: npm run privacy:setup
+      - run: npm test
+        env:
+          LEAN_DESK_TEST_PRESIDIO: '1'
+
+  stage:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+      version: ${{ steps.draft.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.24.0'
+      - name: Create or verify the CLI-only draft
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="cli-v$version"
+          if draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish] | @tsv'); then
+            test "$draft" = "$(printf 'true\t%s' "$GITHUB_SHA")"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+              --title "Lean Desk CLI v$version" --notes-file docs/CLI_DISTRIBUTION.md
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: stage
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: macos-arm64
+            extension: tar.gz
+          - runner: macos-15-intel
+            target: macos-x64
+            extension: tar.gz
+          - runner: windows-2025
+            target: windows-x64
+            extension: zip
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.10.9'
+          enable-cache: false
+      - run: npm run build:cli
+      - name: Upload the tested archive to the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.stage.outputs.tag }}
+          FILE: Lean-Desk-CLI-${{ needs.stage.outputs.version }}-${{ matrix.target }}.${{ matrix.extension }}
+        run: gh release upload "$TAG" "release/cli/$FILE" --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish:
+    needs: [stage, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Verify all three uploads and publish without replacing the desktop release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.stage.outputs.tag }}
+          VERSION: ${{ needs.stage.outputs.version }}
+        run: |
+          expected=$(printf '%s\n' "Lean-Desk-CLI-$VERSION-macos-arm64.tar.gz" \
+            "Lean-Desk-CLI-$VERSION-macos-x64.tar.gz" "Lean-Desk-CLI-$VERSION-windows-x64.zip")
+          uploaded=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '[.assets[] | select(.state == "uploaded" and .size > 0) | .name] | sort | .[]')
+          test "$uploaded" = "$expected"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false

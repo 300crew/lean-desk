@@ -48,7 +48,9 @@ Under **Settings → Super User setup → Appearance**, choose **Windows 11**, *
 
 ## CLI
 
-From the checkout, use `npm run cli -- <command>` or run `npm link` to use `lean-desk` directly. It runs on Node; it is not a separate native binary. The CLI defaults to the packaged desktop profile. To share the source desktop/browser profile, run from the checkout and add `--data-dir ./data` to the commands below. A different data directory starts an independent workspace.
+Use the [standalone CLI downloads](https://github.com/300crew/lean-desk/releases/tag/cli-v0.2.0) on Mac or Windows without installing Node or Python. Extract the archive and run `./lean-desk` on Mac or `.\lean-desk.cmd` on Windows. See [CLI distribution](docs/CLI_DISTRIBUTION.md) for setup and build details.
+
+From a source checkout, use `npm run cli -- <command>` or run `npm link` to use `lean-desk` directly. The CLI defaults to the packaged desktop profile. To share the source desktop/browser profile, run from the checkout and add `--data-dir ./data` to the commands below. A different data directory starts an independent workspace.
 
 ```sh
 lean-desk connections

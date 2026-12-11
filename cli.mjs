@@ -53,7 +53,7 @@ async function ask(prompt, hidden = false) {
   finally { terminal.close(); if (hidden) stdout.write("\n"); }
 }
 
-async function inputText(file, words) {
+async function rawInputText(file, words) {
   if (file && words.length) throw new Error("Supply a file or text, not both.");
   if (file) return readFile(file, "utf8");
   if (words.length) return words.join(" ");
@@ -66,6 +66,11 @@ async function inputText(file, words) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");
+}
+
+async function inputText(file, words) {
+  // Treat Windows files, clipboard input, and Unix text identically before detection.
+  return (await rawInputText(file, words)).replace(/\r\n?/g, "\n");
 }
 
 const json = value => console.log(JSON.stringify(value, null, 2));

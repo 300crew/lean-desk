@@ -115,7 +115,9 @@ async function testArchive(archive) {
   assert.match(masked, /\[(?:PERSON_0001|PARTY_0001_NAME)\] signed the inspection report/);
   assert.doesNotMatch(masked, /Avery Quinn|North River Analytics/);
   const document = join(moved, "fictional contract.txt");
-  await copyFile(join(extracted, "fictional-contract.txt"), document);
+  const contract = await readFile(join(extracted, "fictional-contract.txt"), "utf8");
+  // Exercise a Windows-style text file on every host, independent of Git's checkout settings.
+  await writeFile(document, contract.replace(/\r?\n/g, "\r\n"));
   const preview = invoke(["chat", "--preview", "--file", document]);
   assert.match(preview, /MODEL INPUT/);
   assert.match(preview, /\[(?:PERSON_\d+|PARTY_\d+_NAME)\] signed the inspection report/);

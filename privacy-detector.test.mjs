@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -116,5 +116,13 @@ test("only a successful enhanced scan can create a frontier preview or send a we
     const value = execFileSync(process.execPath, ["cli.mjs", "--data-dir", data, "scan", "Avery Quinn reviewed the file."],
       { encoding: "utf8", timeout: 20_000 });
     assert.match(value, /\[PERSON_0001\] reviewed/);
+    const fixture = await readFile(new URL("./examples/fictional-contract.txt", import.meta.url), "utf8");
+    const contract = join(data, "Windows agreement.txt");
+    await writeFile(contract, fixture.replace(/\r?\n/g, "\r\n"));
+    const preview = execFileSync(process.execPath, ["cli.mjs", "--data-dir", data, "chat", "--preview", "--file", contract],
+      { encoding: "utf8", timeout: 20_000, stdio: "pipe" });
+    assert.match(preview, /MODEL INPUT/);
+    assert.match(preview, /\[(?:PERSON_\d+|PARTY_\d+_NAME)\] signed the inspection report/);
+    assert.doesNotMatch(preview, /Avery Quinn|Olivia Mercer|North River Analytics|olivia\.mercer@example\.test|\\u000d/);
   }
 });
